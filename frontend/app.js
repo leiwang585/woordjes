@@ -1033,7 +1033,7 @@ async function renderCards(view) {
 
     const progress = el('div', { class: 'progress' }, el('span'));
     const counter = el('span', { class: 'muted' });
-    const study = el('div', {},
+    const study = el('div', { class: 'study-fill' },
         el('div', { class: 'progress-head' }, progress, counter),
         wrap,
         hint,
@@ -1252,6 +1252,7 @@ async function router() {
 
     document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === name));
     $('#title').textContent = route.title;
+    document.body.classList.toggle('fill-screen', name === 'cards');
     $('#study-bar').hidden = !route.study;
     renderDirection();
 

@@ -147,6 +147,45 @@ body {
     animation: fade-in .25s ease;
 }
 
+/* The flashcards tab: the card grows to fill the space between the top bar and the buttons,
+   so it looks the same on every screen height (a fixed height left Android half empty). */
+body.fill-screen {
+    display: flex;
+    flex-direction: column;
+}
+
+body.fill-screen .view {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
+body.fill-screen .view>div,
+.study-fill {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.study-fill[hidden] {
+    display: none;
+}
+
+.study-fill .flashcard-wrap {
+    flex: 1;
+    display: flex;
+    min-height: 240px;
+    max-height: 640px;
+}
+
+.study-fill .flashcard {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+}
+
 @keyframes fade-in {
     from {
         opacity: 0;
