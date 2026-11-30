@@ -1,9 +1,10 @@
-const CACHE = 'woordjes-v28';
+const CACHE = 'woordjes-v29';
 // Relative to this file, so the app works from any folder (e.g. GitHub Pages /repo-name/).
 const SHELL = [
     './',
     'index.html',
     'styles.css',
+    'i18n.js',
     'store.js',
     'pictures.js',
     'app.js',
@@ -12,6 +13,7 @@ const SHELL = [
     'demo/basic-100.json',
     'demo/verb-100.json',
     'demo/noun-100.json',
+    'demo/zh.json',
     'icons/icon-180.png',
     'icons/icon-192.png',
     'icons/icon-512.png',

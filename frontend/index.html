@@ -22,16 +22,16 @@
         <h1 id="title">Woordjes</h1>
         <div id="study-bar" class="study-bar" hidden>
             <div class="study-row">
-                <select id="list-select" aria-label="Word list"></select>
-                <button id="direction-btn" class="chip" type="button" aria-label="Toggle quiz direction">NL → EN</button>
+                <select id="list-select" data-i18n-label="Word list" aria-label="Word list"></select>
+                <button id="direction-btn" class="chip" type="button" data-i18n-label="Toggle quiz direction" aria-label="Toggle quiz direction">NL → EN</button>
             </div>
             <div class="study-row">
-                <select id="order-select" aria-label="Word order">
-                    <option value="seq">Sequential</option>
-                    <option value="smart">Smart review</option>
-                    <option value="alpha">A–Z</option>
+                <select id="order-select" data-i18n-label="Word order" aria-label="Word order">
+                    <option value="seq" data-i18n="Sequential">Sequential</option>
+                    <option value="smart" data-i18n="Smart review">Smart review</option>
+                    <option value="alpha" data-i18n="A–Z">A–Z</option>
                 </select>
-                <select id="chapter-select" aria-label="Chapter" hidden></select>
+                <select id="chapter-select" data-i18n-label="Chapter" aria-label="Chapter" hidden></select>
             </div>
         </div>
     </header>
@@ -43,14 +43,14 @@
             <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M4 5h16M4 12h16M4 19h10" />
             </svg>
-            <span>Lists</span>
+            <span data-i18n="Lists">Lists</span>
         </a>
         <a href="#cards" data-tab="cards">
             <svg viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="3" y="6" width="14" height="12" rx="2" />
                 <path d="M7 3h12a2 2 0 0 1 2 2v10" />
             </svg>
-            <span>Cards</span>
+            <span data-i18n="Cards">Cards</span>
         </a>
         <a href="#mc" data-tab="mc">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -58,19 +58,20 @@
                 <circle cx="6" cy="17" r="2" />
                 <path d="M11 7h9M11 17h9" />
             </svg>
-            <span>Quiz</span>
+            <span data-i18n="Quiz">Quiz</span>
         </a>
         <a href="#settings" data-tab="settings">
             <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="12" r="3" />
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
             </svg>
-            <span>Settings</span>
+            <span data-i18n="Settings">Settings</span>
         </a>
     </nav>
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
+    <script src="i18n.js"></script>
     <script src="store.js"></script>
     <script src="pictures.js"></script>
     <script src="app.js"></script>

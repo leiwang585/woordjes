@@ -116,6 +116,16 @@ chosen chapter and order: it flips each card after 3 seconds (pronouncing the wo
 Auto play doesn't change your known/learning marks, but you can still tap *Know it* or *Still
 learn* while it plays.
 
+## Language
+
+**Settings → Language** switches the whole app between English and Simplified Chinese (中文). In
+Chinese, the screens, buttons and word meanings are shown in Chinese and the direction button reads
+*NL → 中*. The three built-in lists have Chinese meanings ([frontend/demo/zh.json](frontend/demo/zh.json),
+filled in on the device the first time you choose Chinese, so progress is kept). Words you add
+yourself can get a Chinese meaning in the *Add a word manually* form (shown in Chinese mode); words
+without one keep their English meaning. Example sentences keep their English translation. Backups
+include the Chinese meanings.
+
 ## Example sentences
 
 When you flip a flashcard, the back shows a Dutch example sentence with its English translation.

@@ -63,8 +63,9 @@ function pickWord(words, avoidId) {
     return pool[pool.length - 1];
 }
 
-const promptOf = (w) => (state.direction === 'nl-en' ? w.dutch : w.english);
-const answerOf = (w) => (state.direction === 'nl-en' ? w.english : w.dutch);
+const promptOf = (w) => (state.direction === 'nl-en' ? w.dutch : i18n.meaning(w));
+const answerOf = (w) => (state.direction === 'nl-en' ? i18n.meaning(w) : w.dutch);
+const langLabel = (dutch) => (dutch ? 'Nederlands' : i18n.meaningLanguage());
 
 /* ---------- Word order ---------- */
 
@@ -128,8 +129,8 @@ function nextReviewText(words) {
     const first = upcoming[0];
     const n = upcoming.filter((d) => d === first).length;
     const days = srs.daysBetween(day, first);
-    const when = days === 1 ? 'tomorrow' : `in ${days} days`;
-    return `Next review ${when} (${n} ${n === 1 ? 'word' : 'words'}).`;
+    const when = days === 1 ? tr('tomorrow') : tr('in {n} days', { n: days });
+    return tr(n === 1 ? 'Next review {when} ({n} word).' : 'Next review {when} ({n} words).', { when, n });
 }
 
 // Quiz in Smart order: due words first, then new ones; afterwards weak words at random.
@@ -283,7 +284,7 @@ const SPEAKER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 
 
 function speakButton(getText, extraClass = '') {
     const btn = el('button', {
-        class: `speak-btn ${extraClass}`.trim(), type: 'button', 'aria-label': 'Play pronunciation',
+        class: `speak-btn ${extraClass}`.trim(), type: 'button', 'aria-label': tr('Play pronunciation'),
         onclick: (e) => { e.stopPropagation(); speak(getText(), btn); },
     });
     btn.innerHTML = SPEAKER_SVG;
@@ -364,9 +365,9 @@ function renderChapterSelect(chapters) {
     const counts = new Map();
     for (const w of state.listWords) counts.set(w.chapter, (counts.get(w.chapter) || 0) + 1);
     // Numbered chapters read "Ch. 3"; named ones (like the demo list's) are shown as they are.
-    const label = (c) => (/^\d+$/.test(c) ? `Ch. ${c}` : c);
+    const label = i18n.chapterLabel;
     select.replaceChildren(
-        el('option', { value: 'all', text: 'All chapters' }),
+        el('option', { value: 'all', text: tr('All chapters') }),
         ...chapters.map((c) => el('option', { value: c, text: `${label(c)} (${counts.get(c)})` })));
     select.value = state.chapter;
     select.hidden = !chapters.length;
@@ -376,14 +377,14 @@ function renderListSelect() {
     const total = state.lists.reduce((s, l) => s + l.word_count, 0);
     const select = $('#list-select');
     select.replaceChildren(
-        el('option', { value: 'all', text: `All lists (${total})` }),
+        el('option', { value: 'all', text: tr('All lists ({n})', { n: total }) }),
         ...state.lists.map((l) => el('option', { value: String(l.id), text: `${l.name} (${l.word_count})` }))
     );
     select.value = state.listId;
 }
 
 function renderDirection() {
-    $('#direction-btn').textContent = state.direction === 'nl-en' ? 'NL → EN' : 'EN → NL';
+    $('#direction-btn').textContent = state.direction === 'nl-en' ? i18n.direction('NL', 'EN') : i18n.direction('EN', 'NL');
     $('#order-select').value = state.order;
 }
 
@@ -391,7 +392,7 @@ function emptyState(message) {
     return el('div', { class: 'card empty' },
         el('div', { class: 'empty-icon', text: '📚' }),
         el('p', { text: message }),
-        el('a', { class: 'btn primary', href: '#settings' }, 'Add words'));
+        el('a', { class: 'btn primary', href: '#settings' }, tr('Add words')));
 }
 
 // A word counts as learned once it has been answered right clearly more often than wrong.
@@ -405,7 +406,7 @@ const progressBar = (fraction, extraClass = '') => el('div', { class: `progress 
 async function renderLists(view) {
     await loadLists();
     if (!state.lists.length) {
-        view.append(...[emptyState('No vocabulary yet. Add words or restore a backup in Settings, or try a ready-made list below.'), demoCard()].filter(Boolean));
+        view.append(...[emptyState(tr('No vocabulary yet. Add words or restore a backup in Settings, or try a ready-made list below.')), demoCard()].filter(Boolean));
         return;
     }
     const words = store.words();
@@ -428,11 +429,11 @@ async function renderLists(view) {
 
     view.append(el('section', { class: 'hero' },
         el('div', { class: 'hero-stats' },
-            stat(words.length, 'words'), stat(learned, 'learned'), stat(due, 'due today'), stat(state.lists.length, state.lists.length === 1 ? 'list' : 'lists')),
+            stat(words.length, tr('words')), stat(learned, tr('learned')), stat(due, tr('due today')), stat(state.lists.length, state.lists.length === 1 ? tr('list') : tr('lists'))),
         progressBar(words.length ? learned / words.length : 0, 'light'),
-        el('button', { class: 'btn hero-btn', type: 'button', onclick: () => study('all') }, 'Study all words')));
+        el('button', { class: 'btn hero-btn', type: 'button', onclick: () => study('all') }, tr('Study all words'))));
 
-    view.append(el('h2', { class: 'section-title', text: 'Your lists' }));
+    view.append(el('h2', { class: 'section-title', text: tr('Your lists') }));
 
     for (const list of state.lists) {
         const s = stats.get(list.id) || { total: 0, learned: 0, due: 0 };
@@ -441,40 +442,68 @@ async function renderLists(view) {
                 el('div', { class: 'avatar', style: `--hue:${(list.id * 67) % 360}`, text: list.name.trim()[0]?.toUpperCase() || '?' }),
                 el('div', { class: 'info' },
                     el('div', { class: 'name', text: list.name }),
-                    el('div', { class: 'muted', text: `${s.learned} / ${list.word_count} learned${s.due ? ` · ${s.due} due` : ''} · ${list.created_at.slice(0, 10)}` })),
+                    el('div', { class: 'muted', text: `${tr('{learned} / {total} learned', { learned: s.learned, total: list.word_count })}${s.due ? ` · ${tr('{n} due', { n: s.due })}` : ''} · ${list.created_at.slice(0, 10)}` })),
                 el('button', {
-                    class: 'icon-btn', type: 'button', 'aria-label': `Delete ${list.name}`,
+                    class: 'icon-btn', type: 'button', 'aria-label': tr('Delete {name}', { name: list.name }),
                     onclick: () => {
-                        if (!confirm(`Delete "${list.name}" and all its words?`)) return;
+                        if (!confirm(tr('Delete "{name}" and all its words?', { name: list.name }))) return;
                         try {
                             store.deleteList(list.id);
-                            toast('List deleted');
+                            toast(tr('List deleted'));
                             router();
                         } catch (e) { toast(e.message); }
                     },
                 }, '×')),
             progressBar(s.total ? s.learned / s.total : 0),
             el('div', { class: 'row' },
-                el('button', { class: 'btn small', type: 'button', onclick: () => browse(list.id) }, 'Words'),
-                el('button', { class: 'btn small primary', type: 'button', onclick: () => study(list.id) }, 'Study'))));
+                el('button', { class: 'btn small', type: 'button', onclick: () => browse(list.id) }, tr('Words')),
+                el('button', { class: 'btn small primary', type: 'button', onclick: () => study(list.id) }, tr('Study')))));
     }
     view.append(...[demoCard()].filter(Boolean));
 }
 
 async function renderSettings(view) {
-    view.append(studyGuideCard(), el('h2', { class: 'section-title', text: 'Add words' }));
+    view.append(languageCard(), studyGuideCard(), el('h2', { class: 'section-title', text: tr('Add words') }));
     await renderUpload(view);
-    view.append(el('h2', { class: 'section-title', text: 'Preferences & data' }), cardColorCard(), voiceCard(), backupCard());
+    view.append(el('h2', { class: 'section-title', text: tr('Preferences & data') }), cardColorCard(), voiceCard(), backupCard());
+}
+
+/* ---------- Language ---------- */
+
+function languageCard() {
+    const option = (id, label) => el('button', {
+        class: 'swatch', type: 'button', 'aria-pressed': String(i18n.lang === id),
+        onclick: async () => {
+            if (i18n.lang === id) return;
+            i18n.setLang(id);
+            applyLanguage();
+            if (id === 'zh') await fillChinese();
+            router();
+        },
+    }, label);
+    return el('section', { class: 'card backup-card' },
+        el('h2', { text: 'Language · 语言' }),
+        el('p', { class: 'muted small-print', text: tr('Show the app and the word meanings in this language. Words without a Chinese meaning keep the English one.') }),
+        el('div', { class: 'swatches' }, option('en', 'English'), option('zh', '中文')));
+}
+
+// Static texts in index.html carry a data-i18n key; everything else is rebuilt by the router.
+function applyLanguage() {
+    document.documentElement.lang = i18n.lang === 'zh' ? 'zh-Hans' : 'en';
+    document.title = tr('Woordjes – Dutch Vocabulary');
+    for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = tr(node.dataset.i18n);
+    for (const node of document.querySelectorAll('[data-i18n-label]')) node.setAttribute('aria-label', tr(node.dataset.i18nLabel));
+    renderDirection();
 }
 
 function studyGuideCard() {
     const item = (title, text) => el('li', {}, el('strong', { text: `${title}: ` }), text);
     return el('section', { class: 'card backup-card' },
-        el('h2', { text: 'How to study' }),
+        el('h2', { text: tr('How to study') }),
         el('ul', { class: 'muted small-print' },
-            item('Sequential', 'go through a list in order to learn new words. ✓ Know it hides a word; ✗ Still learn keeps it for the next round.'),
-            item('Smart review', 'daily revision. Words come back after 1, 3, 7, 16, 35 and 90 days; a ✗ brings the word back today.'),
-            item('Tip', 'learn with Sequential, then do Smart review every day.')));
+            item(tr('Sequential'), tr('go through a list in order to learn new words. ✓ Know it hides a word; ✗ Still learn keeps it for the next round.')),
+            item(tr('Smart review'), tr('daily revision. Words come back after 1, 3, 7, 16, 35 and 90 days; a ✗ brings the word back today.')),
+            item(tr('Tip'), tr('learn with Sequential, then do Smart review every day.'))));
 }
 
 /* ---------- Card color ---------- */
@@ -506,24 +535,24 @@ function cardColorCard() {
         },
     },
     el('span', { class: 'swatch-dot', style: `background:linear-gradient(135deg, ${c.preview[0]} 50%, ${c.preview[1]} 50%)` }),
-    c.name));
+    tr(c.name)));
 
     return el('section', { class: 'card backup-card' },
-        el('h2', { text: 'Card color' }),
-        el('p', { class: 'muted small-print', text: 'Color of the flashcards and quiz questions. Soft colors are easier on the eyes.' }),
+        el('h2', { text: tr('Card color') }),
+        el('p', { class: 'muted small-print', text: tr('Color of the flashcards and quiz questions. Soft colors are easier on the eyes.') }),
         el('div', { class: 'swatches' }, buttons));
 }
 
 /* ---------- Voice ---------- */
 
 function voiceCard() {
-    const select = el('select', { 'aria-label': 'Dutch voice' });
-    const testBtn = el('button', { class: 'btn small', type: 'button', onclick: () => speak('Goedemorgen! Hoe gaat het met je?', testBtn) }, 'Test');
+    const select = el('select', { 'aria-label': tr('Dutch voice') });
+    const testBtn = el('button', { class: 'btn small', type: 'button', onclick: () => speak('Goedemorgen! Hoe gaat het met je?', testBtn) }, tr('Test'));
     const fill = () => {
         const chosen = localStorage.getItem('voice') || '';
         const voices = dutchVoices();
         select.replaceChildren(
-            el('option', { value: '', text: 'Automatic' }),
+            el('option', { value: '', text: tr('Automatic') }),
             ...voices.map((v) => el('option', { value: v.voiceURI, text: `${v.name} (${v.lang})` })));
         select.value = voices.some((v) => v.voiceURI === chosen) ? chosen : '';
     };
@@ -541,18 +570,18 @@ function voiceCard() {
     const removeBtn = el('button', {
         class: 'btn small', type: 'button',
         onclick: async () => {
-            if (!confirm('Remove the natural voice pack from this device?')) return;
+            if (!confirm(tr('Remove the natural voice pack from this device?'))) return;
             await audioStore.clear();
             localStorage.removeItem('voicePack');
             await refreshVoicePack();
             syncPack();
         },
-    }, 'Remove');
+    }, tr('Remove'));
     const syncPack = () => {
         packStatus.textContent = voicePackSize
-            ? `Natural voice installed for ${voicePackSize} words. Other words use the voice above.`
-            : 'For a natural voice, import a voice pack made on a computer with tools/make_audio_pack.py.';
-        importBtn.textContent = voicePackSize ? 'Update voice pack' : 'Import voice pack';
+            ? tr('Natural voice installed for {n} words. Other words use the voice above.', { n: voicePackSize })
+            : tr('For a natural voice, import a voice pack made on a computer with tools/make_audio_pack.py.');
+        importBtn.textContent = voicePackSize ? tr('Update voice pack') : tr('Import voice pack');
         removeBtn.hidden = !voicePackSize;
     };
     packInput.addEventListener('change', async () => {
@@ -560,21 +589,21 @@ function voiceCard() {
         packInput.value = '';
         if (!file) return;
         importBtn.disabled = true;
-        packStatus.textContent = 'Reading voice pack…';
+        packStatus.textContent = tr('Reading voice pack…');
         try {
             let pack;
             try {
                 pack = JSON.parse(await file.text());
             } catch {
-                throw new Error('This is not a Woordjes voice pack');
+                throw new Error(tr('This is not a Woordjes voice pack'));
             }
             const n = await audioStore.importPack(pack, (done, total) => {
-                packStatus.textContent = `Installing… ${done} / ${total}`;
+                packStatus.textContent = tr('Installing… {done} / {total}', { done, total });
             });
             await refreshVoicePack();
-            toast(`Installed natural voice for ${n} words`);
+            toast(tr('Installed natural voice for {n} words', { n }));
         } catch (e) {
-            toast(e.name === 'QuotaExceededError' ? 'Not enough storage space on this device' : e.message);
+            toast(e.name === 'QuotaExceededError' ? tr('Not enough storage space on this device') : e.message);
         } finally {
             importBtn.disabled = false;
             syncPack();
@@ -584,11 +613,11 @@ function voiceCard() {
     onVoicePackChanged = syncPack;
 
     return el('section', { class: 'card backup-card' },
-        el('h2', { text: 'Dutch voice' }),
+        el('h2', { text: tr('Dutch voice') }),
         el('p', {
             class: 'muted small-print', text: canSynth
-                ? 'Choose the voice used for pronunciation. iPhone only lets web apps use its basic voices, so Enhanced voices from Settings don\'t appear here.'
-                : 'This browser has no speech support.'
+                ? tr('Choose the voice used for pronunciation. iPhone only lets web apps use its basic voices, so Enhanced voices from Settings don\'t appear here.')
+                : tr('This browser has no speech support.')
         }),
         el('div', { class: 'study-row' }, select, testBtn),
         el('div', { style: 'margin-top:14px' }, packStatus),
@@ -624,8 +653,15 @@ function demoVersions() {
 
 async function fetchJson(url) {
     const res = await fetch(url);
-    if (!res.ok) throw new Error(`Download failed (${res.status})`);
+    if (!res.ok) throw new Error(tr('Download failed ({status})', { status: res.status }));
     return res.json();
+}
+
+// Built-in lists get their Chinese meanings from demo/zh.json (also for lists added before it existed).
+async function fillChinese() {
+    try {
+        store.setChinese((await fetchJson('demo/zh.json')).words);
+    } catch { /* offline: English is shown until the next attempt */ }
 }
 
 // Adds (or replaces) a demo list, then installs its natural-voice clips in the background.
@@ -634,9 +670,10 @@ async function addDemoList(demo) {
     try {
         backup = await fetchJson(demo.words);
     } catch {
-        throw new Error(`Could not download "${demo.name}". Are you online?`);
+        throw new Error(tr('Could not download "{name}". Are you online?', { name: demo.name }));
     }
     store.importData(backup);
+    await fillChinese();
     localStorage.setItem('demoVersions', JSON.stringify({ ...demoVersions(), [demo.name]: demo.version }));
     localStorage.setItem('demoAdded', '1');
     fetchJson(demo.voice)
@@ -666,27 +703,27 @@ function demoCard() {
         const btn = el('button', {
             class: 'btn small primary', type: 'button',
             onclick: async () => {
-                if (installed && !confirm(`Replace "${demo.name}" with the new version? Your progress on this list will be reset.`)) return;
+                if (installed && !confirm(tr('Replace "{name}" with the new version? Your progress on this list will be reset.', { name: demo.name }))) return;
                 btn.disabled = true;
                 try {
                     await addDemoList(demo);
-                    toast(installed ? `Updated "${demo.name}"` : `Added "${demo.name}"`);
+                    toast(installed ? tr('Updated "{name}"', { name: demo.name }) : tr('Added "{name}"', { name: demo.name }));
                     router();
                 } catch (e) {
                     toast(e.message);
                     btn.disabled = false;
                 }
             },
-        }, installed ? `Update ${demo.name}` : `Add ${demo.name}`);
+        }, installed ? tr('Update {name}', { name: demo.name }) : tr('Add {name}', { name: demo.name }));
         return el('div', { class: 'demo-item' },
-            el('strong', { text: installed ? `${demo.name} (new version)` : demo.name }),
-            el('p', { class: 'muted small-print', text: demo.about }),
+            el('strong', { text: installed ? `${demo.name} (${tr('new version')})` : demo.name }),
+            el('p', { class: 'muted small-print', text: tr(demo.about) }),
             el('div', { class: 'row' }, btn));
     }).filter(Boolean);
     if (!items.length) return null;
     return el('section', { class: 'card backup-card' },
-        el('h2', { text: 'Demo lists' }),
-        el('p', { class: 'muted small-print', text: 'Ready-made lists with a natural Dutch voice.' }),
+        el('h2', { text: tr('Demo lists') }),
+        el('p', { class: 'muted small-print', text: tr('Ready-made lists with a natural Dutch voice.') }),
         ...items);
 }
 
@@ -703,22 +740,23 @@ function backupCard() {
             const names = (backup?.lists || []).map((l) => l?.name).filter(Boolean);
             const existing = new Set(store.lists().map((l) => l.name));
             const replaced = names.filter((n) => existing.has(n));
-            if (replaced.length && !confirm(`Replace ${replaced.length === 1 ? `"${replaced[0]}"` : `${replaced.length} lists`} (including progress) with the version from the backup?`)) return;
+            if (replaced.length && !confirm(tr('Replace {what} (including progress) with the version from the backup?', { what: replaced.length === 1 ? `"${replaced[0]}"` : tr('{n} lists', { n: replaced.length }) }))) return;
             const { lists, words } = store.importData(backup);
-            toast(`Restored ${lists} ${lists === 1 ? 'list' : 'lists'} (${words} words)`);
+            await fillChinese();
+            toast(tr('Restored {lists} ({words} words)', { lists: tr(lists === 1 ? '{n} list' : '{n} lists', { n: lists }), words }));
             setList('all');
             router();
         } catch (e) {
-            toast(e instanceof SyntaxError ? 'This is not a Woordjes backup file' : e.message);
+            toast(e instanceof SyntaxError ? tr('This is not a Woordjes backup file') : e.message);
         }
     });
 
     return el('section', { class: 'card backup-card' },
-        el('h2', { text: 'Backup & restore' }),
-        el('p', { class: 'muted small-print', text: 'Your words and progress are stored only on this device. Save a backup now and then (e.g. to iCloud Drive) so you never lose them, or to move them to another phone.' }),
+        el('h2', { text: tr('Backup & restore') }),
+        el('p', { class: 'muted small-print', text: tr('Your words and progress are stored only on this device. Save a backup now and then (e.g. to iCloud Drive) so you never lose them, or to move them to another phone.') }),
         el('div', { class: 'row' },
-            el('button', { class: 'btn small', type: 'button', onclick: exportBackup }, 'Save backup'),
-            el('button', { class: 'btn small', type: 'button', onclick: () => fileInput.click() }, 'Restore backup')),
+            el('button', { class: 'btn small', type: 'button', onclick: exportBackup }, tr('Save backup')),
+            el('button', { class: 'btn small', type: 'button', onclick: () => fileInput.click() }, tr('Restore backup'))),
         fileInput);
 }
 
@@ -753,24 +791,24 @@ async function renderUpload(view) {
     fileInput.addEventListener('change', async () => {
         const file = fileInput.files[0];
         if (!file) return;
-        status.textContent = `Reading ${file.name}…`;
+        status.textContent = tr('Reading {name}…', { name: file.name });
         preview.hidden = true;
         try {
-            if (file.size > 10 * 1024 * 1024) throw new Error('PDF is larger than 10 MB');
+            if (file.size > 10 * 1024 * 1024) throw new Error(tr('PDF is larger than 10 MB'));
             const data = new Uint8Array(await file.arrayBuffer());
-            if (new TextDecoder().decode(data.slice(0, 4)) !== '%PDF') throw new Error('File is not a valid PDF');
+            if (new TextDecoder().decode(data.slice(0, 4)) !== '%PDF') throw new Error(tr('File is not a valid PDF'));
             const { extractPairs } = await import('./parser.js');
             let pairs;
             try {
                 pairs = await extractPairs(data);
             } catch {
-                throw new Error('Could not read this PDF');
+                throw new Error(tr('Could not read this PDF'));
             }
             if (!pairs.length) {
-                throw new Error("No word pairs found. Use one pair per line, e.g. 'de hond - the dog' or a two-column table. Scanned (image-only) PDFs are not supported.");
+                throw new Error(tr("No word pairs found. Use one pair per line, e.g. 'de hond - the dog' or a two-column table. Scanned (image-only) PDFs are not supported."));
             }
-            const name = file.name.replace(/\.pdf$/i, '').trim().slice(0, 100) || 'Vocabulary';
-            status.textContent = `Found ${pairs.length} word pairs. Review them below.`;
+            const name = file.name.replace(/\.pdf$/i, '').trim().slice(0, 100) || tr('Vocabulary');
+            status.textContent = tr('Found {n} word pairs. Review them below.', { n: pairs.length });
             showPreview({ suggested_name: name, pairs });
         } catch (e) {
             status.textContent = e.message;
@@ -780,15 +818,15 @@ async function renderUpload(view) {
     });
 
     function showPreview({ suggested_name: name, pairs }) {
-        const nameInput = el('input', { type: 'text', value: name, maxlength: '100', 'aria-label': 'List name' });
+        const nameInput = el('input', { type: 'text', value: name, maxlength: '100', 'aria-label': tr('List name') });
         const hasChapters = pairs.some((p) => p.chapter);
         const rowClass = `preview-row${hasChapters ? ' with-chapter' : ''}`;
         const rows = el('div');
         const makeRow = (p) => el('div', { class: rowClass },
-            el('input', { type: 'checkbox', checked: true, 'aria-label': 'Include' }),
+            el('input', { type: 'checkbox', checked: true, 'aria-label': tr('Include') }),
             el('input', { type: 'text', value: p.dutch, maxlength: '200', 'aria-label': 'Dutch' }),
             el('input', { type: 'text', value: p.english, maxlength: '200', 'aria-label': 'English' }),
-            hasChapters ? el('input', { type: 'text', value: p.chapter || '', maxlength: '20', 'aria-label': 'Chapter' }) : null);
+            hasChapters ? el('input', { type: 'text', value: p.chapter || '', maxlength: '20', 'aria-label': tr('Chapter') }) : null);
         rows.append(...pairs.map(makeRow));
 
         const swap = () => {
@@ -808,12 +846,12 @@ async function renderUpload(view) {
                 .map((row) => row.querySelectorAll('input'))
                 .filter(([box, nl, en]) => box.checked && nl.value.trim() && en.value.trim())
                 .map(([, nl, en, ch]) => ({ dutch: nl.value.trim(), english: en.value.trim(), chapter: ch?.value.trim() || null }));
-            if (!nameInput.value.trim()) return toast('Please enter a list name');
-            if (!selected.length) return toast('No words selected');
+            if (!nameInput.value.trim()) return toast(tr('Please enter a list name'));
+            if (!selected.length) return toast(tr('No words selected'));
             btn.disabled = true;
             try {
                 const list = store.createList(nameInput.value.trim(), selected);
-                toast(`Saved ${list.word_count} words`);
+                toast(tr('Saved {n} words', { n: list.word_count }));
                 setList(list.id);
                 location.hash = '#words';
             } catch (err) {
@@ -823,26 +861,26 @@ async function renderUpload(view) {
         };
 
         preview.replaceChildren(
-            el('h2', { text: 'Review words' }),
+            el('h2', { text: tr('Review words') }),
             el('div', { class: 'stack' },
                 nameInput,
                 el('div', { class: 'row' },
-                    el('button', { class: 'btn small', type: 'button', onclick: swap }, 'Swap columns'),
-                    el('button', { class: 'btn small', type: 'button', onclick: toggleAll }, 'Toggle all'))),
+                    el('button', { class: 'btn small', type: 'button', onclick: swap }, tr('Swap columns')),
+                    el('button', { class: 'btn small', type: 'button', onclick: toggleAll }, tr('Toggle all')))),
             el('div', { class: rowClass + ' preview-head' }, el('span'), el('span', { text: 'Dutch' }), el('span', { text: 'English' }),
-                hasChapters ? el('span', { text: 'Ch.' }) : null),
+                hasChapters ? el('span', { text: tr('Ch.') }) : null),
             rows,
             el('div', { style: 'margin-top:16px' },
-                el('button', { class: 'btn primary', type: 'button', onclick: save }, 'Save list')));
+                el('button', { class: 'btn primary', type: 'button', onclick: save }, tr('Save list'))));
         preview.hidden = false;
     }
 
     view.append(
         el('section', { class: 'card' },
-            el('h2', { text: 'Upload a PDF word list' }),
+            el('h2', { text: tr('Upload a PDF word list') }),
             el('label', { class: 'file-drop' },
-                el('strong', { text: 'Choose PDF' }),
-                'One pair per line, e.g. "de hond – the dog", or a two-column table.',
+                el('strong', { text: tr('Choose PDF') }),
+                tr('One pair per line, e.g. "de hond – the dog", or a two-column table.'),
                 fileInput),
             status),
         preview,
@@ -850,29 +888,30 @@ async function renderUpload(view) {
 }
 
 function renderManualAdd() {
-    const listSelect = el('select', { 'aria-label': 'List' },
+    const listSelect = el('select', { 'aria-label': tr('List') },
         ...state.lists.map((l) => el('option', { value: String(l.id), text: l.name })),
-        el('option', { value: 'new', text: '+ New list…' }));
+        el('option', { value: 'new', text: tr('+ New list…') }));
     if (state.lists.some((l) => String(l.id) === state.listId)) listSelect.value = state.listId;
-    const newName = el('input', { type: 'text', placeholder: 'New list name', maxlength: '100' });
-    const nl = el('input', { type: 'text', placeholder: 'Dutch (e.g. de hond)', maxlength: '200', autocapitalize: 'off' });
-    const en = el('input', { type: 'text', placeholder: 'English (e.g. the dog)', maxlength: '200', autocapitalize: 'off' });
-    const ch = el('input', { type: 'text', placeholder: 'Chapter (optional)', maxlength: '20', autocapitalize: 'off' });
+    const newName = el('input', { type: 'text', placeholder: tr('New list name'), maxlength: '100' });
+    const nl = el('input', { type: 'text', placeholder: tr('Dutch (e.g. de hond)'), maxlength: '200', autocapitalize: 'off' });
+    const en = el('input', { type: 'text', placeholder: tr('English (e.g. the dog)'), maxlength: '200', autocapitalize: 'off' });
+    const zh = el('input', { type: 'text', placeholder: tr('Chinese (optional, e.g. 狗)'), maxlength: '200', autocapitalize: 'off', hidden: i18n.lang !== 'zh' });
+    const ch = el('input', { type: 'text', placeholder: tr('Chapter (optional)'), maxlength: '20', autocapitalize: 'off' });
     const syncNew = () => { newName.hidden = listSelect.value !== 'new'; };
     listSelect.addEventListener('change', syncNew);
     syncNew();
 
-    const form = el('form', { class: 'stack' }, listSelect, newName, nl, en, ch,
-        el('button', { class: 'btn primary', type: 'submit' }, 'Add word'));
+    const form = el('form', { class: 'stack' }, listSelect, newName, nl, en, zh, ch,
+        el('button', { class: 'btn primary', type: 'submit' }, tr('Add word')));
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const pair = { dutch: nl.value.trim(), english: en.value.trim(), chapter: ch.value.trim() || null };
-        if (!pair.dutch || !pair.english) return toast('Enter both Dutch and English');
+        const pair = { dutch: nl.value.trim(), english: en.value.trim(), chinese: zh.value.trim() || null, chapter: ch.value.trim() || null };
+        if (!pair.dutch || !pair.english) return toast(tr('Enter both Dutch and English'));
         try {
             if (listSelect.value === 'new') {
                 const name = newName.value.trim();
-                if (!name) return toast('Enter a list name');
+                if (!name) return toast(tr('Enter a list name'));
                 const list = store.createList(name, [pair]);
                 setList(list.id);
                 await loadLists();
@@ -883,24 +922,25 @@ function renderManualAdd() {
             } else {
                 store.addWord(Number(listSelect.value), pair);
             }
-            toast(`Added "${pair.dutch}"`);
+            toast(tr('Added "{name}"', { name: pair.dutch }));
             nl.value = '';
             en.value = '';
+            zh.value = '';
             nl.focus();
         } catch (err) { toast(err.message); }
     });
 
-    return el('section', { class: 'card' }, el('h2', { text: 'Add a word manually' }), form);
+    return el('section', { class: 'card' }, el('h2', { text: tr('Add a word manually') }), form);
 }
 
 async function renderWords(view) {
     await loadLists();
     await loadWords();
     if (!state.words.length) {
-        view.append(emptyState('This list has no words yet.'));
+        view.append(emptyState(tr('This list has no words yet.')));
         return;
     }
-    const search = el('input', { type: 'search', placeholder: 'Search…', autocapitalize: 'off' });
+    const search = el('input', { type: 'search', placeholder: tr('Search…'), autocapitalize: 'off' });
     const container = el('div');
     const count = el('h2');
     // Shuffling a word list isn't useful to browse, so Smart shows it sequentially here.
@@ -909,18 +949,18 @@ async function renderWords(view) {
     const draw = () => {
         const q = normalize(search.value);
         const shown = q
-            ? words.filter((w) => normalize(w.dutch).includes(q) || normalize(w.english).includes(q))
+            ? words.filter((w) => normalize(w.dutch).includes(q) || normalize(i18n.meaning(w)).includes(q) || normalize(w.english).includes(q))
             : words;
-        count.textContent = `${shown.length} words`;
+        count.textContent = tr('{n} words', { n: shown.length });
         container.replaceChildren(...shown.map((w) => el('div', { class: 'word-row' },
             speakButton(() => w.dutch, 'small'),
             el('div', { class: 'texts' },
                 el('span', { class: 'nl', text: w.dutch }),
-                el('span', { class: 'en', text: w.english })),
-            w.chapter ? el('span', { class: 'chapter-tag', title: `Chapter ${w.chapter}`, text: `Ch ${w.chapter}` }) : null,
-            el('span', { class: `dot ${isLearned(w) ? 'learned' : w.incorrect > w.correct ? 'weak' : ''}`, title: `${w.correct} right · ${w.incorrect} wrong` }),
+                el('span', { class: 'en', text: i18n.meaning(w) })),
+            w.chapter ? el('span', { class: 'chapter-tag', title: tr('Chapter {name}', { name: w.chapter }), text: tr('Ch {name}', { name: w.chapter }) }) : null,
+            el('span', { class: `dot ${isLearned(w) ? 'learned' : w.incorrect > w.correct ? 'weak' : ''}`, title: tr('{right} right · {wrong} wrong', { right: w.correct, wrong: w.incorrect }) }),
             el('button', {
-                class: 'icon-btn', type: 'button', 'aria-label': `Delete ${w.dutch}`,
+                class: 'icon-btn', type: 'button', 'aria-label': tr('Delete {name}', { name: w.dutch }),
                 onclick: () => {
                     try {
                         store.deleteWord(w.id);
@@ -943,7 +983,7 @@ async function renderCards(view) {
     await loadLists();
     await loadWords();
     if (!state.words.length) {
-        view.append(emptyState('No words to study yet.'));
+        view.append(emptyState(tr('No words to study yet.')));
         return;
     }
 
@@ -955,7 +995,6 @@ async function renderCards(view) {
     let tracking = true; // remember the position (not in "practice missed" rounds)
     const smart = state.order === 'smart';
 
-    const langLabel = (dutch) => (dutch ? 'Nederlands' : 'English');
     const frontLabel = el('span', { class: 'face-label' });
     const backLabel = el('span', { class: 'face-label' });
     const frontWord = el('span', { class: 'face-word' });
@@ -983,7 +1022,7 @@ async function renderCards(view) {
     };
     const tapFlip = () => { flip(); if (autoOn) scheduleAuto(); };
     const card = el('div', {
-        class: 'flashcard', role: 'button', tabindex: '0', 'aria-label': 'Flip card',
+        class: 'flashcard', role: 'button', tabindex: '0', 'aria-label': tr('Flip card'),
         onclick: tapFlip,
         onkeydown: (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); tapFlip(); } },
     }, el('div', { class: 'flashcard-inner' }, front, back));
@@ -995,10 +1034,10 @@ async function renderCards(view) {
     function setAuto(on) {
         autoOn = on;
         clearTimeout(autoTimer);
-        autoBtn.textContent = on ? '⏸ Stop' : '▶ Auto';
+        autoBtn.textContent = on ? tr('⏸ Stop') : tr('▶ Auto');
         autoBtn.setAttribute('aria-pressed', String(on));
         autoBtn.classList.toggle('primary', on);
-        hint.textContent = on ? 'Auto play: cards advance by themselves' : 'Tap to flip · swipe for next or previous';
+        hint.textContent = on ? tr('Auto play: cards advance by themselves') : tr('Tap to flip · swipe for next or previous');
         if (on) scheduleAuto();
     }
     stopAuto = () => setAuto(false);
@@ -1093,9 +1132,9 @@ async function renderCards(view) {
         wrap,
         hint,
         el('div', { class: 'row card-actions' },
-            el('button', { class: 'btn danger-soft', type: 'button', onclick: () => next(false) }, '✗  Still learn'),
+            el('button', { class: 'btn danger-soft', type: 'button', onclick: () => next(false) }, tr('✗  Still learn')),
             autoBtn,
-            el('button', { class: 'btn success', type: 'button', onclick: () => next(true) }, '✓  Know it')));
+            el('button', { class: 'btn success', type: 'button', onclick: () => next(true) }, tr('✓  Know it'))));
     const summary = el('div', { class: 'card center summary', hidden: true });
 
     function show() {
@@ -1118,10 +1157,10 @@ async function renderCards(view) {
         loadExample(w).then(renderExample);
         if (smart) {
             const fresh = deck.slice(index).filter(srs.isNew).length;
-            counter.textContent = `${index + 1} / ${deck.length}` + (fresh ? ` · ${fresh} new` : '');
+            counter.textContent = `${index + 1} / ${deck.length}` + (fresh ? ` · ${tr('{n} new', { n: fresh })}` : '');
         } else {
             const hidden = state.words.filter((x) => x.known).length;
-            counter.textContent = `${index + 1} / ${deck.length}` + (reviewing || !hidden ? '' : ` · ${hidden} known`);
+            counter.textContent = `${index + 1} / ${deck.length}` + (reviewing || !hidden ? '' : ` · ${tr('{n} known', { n: hidden })}`);
         }
         progress.firstChild.style.width = `${(index / deck.length) * 100}%`;
         if (nlFirst) speak(w.dutch, cardSpeaker);
@@ -1156,14 +1195,14 @@ async function renderCards(view) {
         const more = Math.min(srs.NEW_PER_DAY, freshLeft);
         summary.replaceChildren(
             el('div', { class: 'ring', style: `--p:${pct}` }, el('span', { text: `${pct}%` })),
-            el('h2', { text: pct === 100 ? 'Perfect! Goed gedaan!' : 'Round complete!' }),
-            el('p', { class: 'muted', text: `You knew ${knew} of ${total} words${smart ? ' the first time' : ''}.` }),
+            el('h2', { text: pct === 100 ? tr('Perfect! Goed gedaan!') : tr('Round complete!') }),
+            el('p', { class: 'muted', text: tr(smart ? 'You knew {knew} of {total} words the first time.' : 'You knew {knew} of {total} words.', { knew, total }) }),
             smart ? el('p', { class: 'muted', text: nextReviewText(state.words) }) : null,
             el('div', { class: 'stack' },
-                missed.length ? el('button', { class: 'btn primary', type: 'button', onclick: () => start(missed, { track: false }) }, `Practice ${missed.length} missed`) : null,
-                smart && more ? el('button', { class: 'btn', type: 'button', onclick: () => start(null, { extraNew: more }) }, `Learn ${more} more new words`) : null,
-                !smart && left ? el('button', { class: 'btn', type: 'button', onclick: () => start() }, `Continue with ${left} words to learn`) : null,
-                el('button', { class: 'btn', type: 'button', onclick: () => start(state.words, { review: true }) }, `Review all ${state.words.length} words`)));
+                missed.length ? el('button', { class: 'btn primary', type: 'button', onclick: () => start(missed, { track: false }) }, tr('Practice {n} missed', { n: missed.length })) : null,
+                smart && more ? el('button', { class: 'btn', type: 'button', onclick: () => start(null, { extraNew: more }) }, tr('Learn {n} more new words', { n: more })) : null,
+                !smart && left ? el('button', { class: 'btn', type: 'button', onclick: () => start() }, tr('Continue with {n} words to learn', { n: left })) : null,
+                el('button', { class: 'btn', type: 'button', onclick: () => start(state.words, { review: true }) }, tr('Review all {n} words', { n: state.words.length }))));
         summary.hidden = false;
     }
 
@@ -1175,14 +1214,14 @@ async function renderCards(view) {
         const more = Math.min(srs.NEW_PER_DAY, freshLeft);
         summary.replaceChildren(
             el('div', { class: 'empty-icon', text: '🎉' }),
-            el('h2', { text: 'All caught up!' }),
+            el('h2', { text: tr('All caught up!') }),
             el('p', { class: 'muted', text: [
-                freshLeft ? `No reviews due, and you've had today's ${srs.NEW_PER_DAY} new words.` : 'No reviews due.',
+                freshLeft ? tr("No reviews due, and you've had today's {n} new words.", { n: srs.NEW_PER_DAY }) : tr('No reviews due.'),
                 nextReviewText(state.words),
             ].filter(Boolean).join(' ') }),
             el('div', { class: 'stack' },
-                more ? el('button', { class: 'btn primary', type: 'button', onclick: () => start(null, { extraNew: more }) }, `Learn ${more} more new words`) : null,
-                el('button', { class: 'btn', type: 'button', onclick: () => start(state.words, { review: true }) }, `Review all ${state.words.length} words`)));
+                more ? el('button', { class: 'btn primary', type: 'button', onclick: () => start(null, { extraNew: more }) }, tr('Learn {n} more new words', { n: more })) : null,
+                el('button', { class: 'btn', type: 'button', onclick: () => start(state.words, { review: true }) }, tr('Review all {n} words', { n: state.words.length }))));
         summary.hidden = false;
     }
 
@@ -1191,9 +1230,9 @@ async function renderCards(view) {
         study.hidden = true;
         summary.replaceChildren(
             el('div', { class: 'empty-icon', text: '🎉' }),
-            el('h2', { text: 'You know all these words!' }),
-            el('p', { class: 'muted', text: `All ${state.words.length} words here are marked "Know it". Review them, or pick another list or chapter.` }),
-            el('button', { class: 'btn primary', type: 'button', onclick: () => start(state.words, { review: true }) }, `Review all ${state.words.length} words`));
+            el('h2', { text: tr('You know all these words!') }),
+            el('p', { class: 'muted', text: tr('All {n} words here are marked "Know it". Review them, or pick another list or chapter.', { n: state.words.length }) }),
+            el('button', { class: 'btn primary', type: 'button', onclick: () => start(state.words, { review: true }) }, tr('Review all {n} words', { n: state.words.length })));
         summary.hidden = false;
     }
 
@@ -1230,7 +1269,7 @@ function scoreline() {
     let streak = 0;
     const update = () => {
         scoreEl.textContent = `✓ ${correct} / ${total}`;
-        streakEl.textContent = `🔥 ${streak} in a row`;
+        streakEl.textContent = tr('🔥 {n} in a row', { n: streak });
         streakEl.hidden = streak < 2;
     };
     update();
@@ -1252,7 +1291,7 @@ function promptBox() {
         set(w) {
             word = w;
             const nlFirst = state.direction === 'nl-en';
-            label.textContent = nlFirst ? 'Nederlands' : 'English';
+            label.textContent = langLabel(nlFirst);
             text.textContent = promptOf(w);
             speaker.hidden = !nlFirst; // hidden until answered in EN → NL mode
             if (nlFirst) speak(w.dutch, speaker);
@@ -1268,7 +1307,7 @@ async function renderMC(view) {
     await loadLists();
     await loadWords();
     if (!state.words.length || state.listWords.length < 2) {
-        view.append(emptyState('Multiple choice needs at least 2 words.'));
+        view.append(emptyState(tr('Multiple choice needs at least 2 words.')));
         return;
     }
 
@@ -1276,7 +1315,7 @@ async function renderMC(view) {
     const prompt = promptBox();
     const options = el('div', { class: 'options' });
     const feedback = el('p', { class: 'feedback' });
-    const nextBtn = el('button', { class: 'btn primary', type: 'button', hidden: true, onclick: ask }, 'Next →');
+    const nextBtn = el('button', { class: 'btn primary', type: 'button', hidden: true, onclick: ask }, tr('Next →'));
     const nextWord = wordPicker(state.words, 'mc');
     // Small chapters borrow wrong answers from the rest of the list.
     const distractorPool = state.words.length >= 4 ? state.words : state.listWords;
@@ -1302,7 +1341,7 @@ async function renderMC(view) {
                     if (b.dataset.correct) b.classList.add('correct');
                 }
                 if (!ok) e.currentTarget.classList.add('wrong');
-                feedback.textContent = ok ? 'Goed zo! Correct.' : `Correct answer: ${answer}`;
+                feedback.textContent = ok ? tr('Goed zo! Correct.') : tr('Correct answer: {answer}', { answer });
                 feedback.className = `feedback ${ok ? 'ok' : 'bad'}`;
                 score.add(ok);
                 recordResult(word, ok);
@@ -1338,7 +1377,7 @@ async function router() {
     stopAuto = null;
 
     document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === name));
-    $('#title').textContent = route.title;
+    $('#title').textContent = tr(route.title);
     document.body.classList.toggle('fill-screen', name === 'cards');
     $('#study-bar').hidden = !route.study;
     renderDirection();
@@ -1377,6 +1416,8 @@ $('#chapter-select').addEventListener('change', (e) => {
 });
 
 window.addEventListener('hashchange', router);
+applyLanguage();
+if (i18n.lang === 'zh') fillChinese();
 addDemoOnFirstRun().catch(() => { }).then(refreshVoicePack).finally(router);
 
 // Ask the browser not to clear this app's data when storage runs low.

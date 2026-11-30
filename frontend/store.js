@@ -79,7 +79,7 @@ const store = (() => {
         try {
             localStorage.setItem(KEY, JSON.stringify(data));
         } catch {
-            throw new Error('Could not save: the storage on this device is full.');
+            throw new Error(tr('Could not save: the storage on this device is full.'));
         }
     }
 
@@ -103,6 +103,7 @@ const store = (() => {
             data.words.push({
                 id: newId(), list_id: listId, dutch, english, chapter: chapterOf(p.chapter),
                 example_nl: optional(p.example_nl), example_en: optional(p.example_en),
+                chinese: text(p.chinese) || null,
                 correct, incorrect, known,
                 ...srs.initial({ box: p.box, due: p.due, first_seen: p.first_seen, known, correct, incorrect }),
             });
@@ -140,7 +141,7 @@ const store = (() => {
 
         createList(name, pairs = []) {
             name = String(name ?? '').trim().slice(0, 100);
-            if (!name) throw new Error('Please enter a list name');
+            if (!name) throw new Error(tr('Please enter a list name'));
             const list = { id: newId(), name, created_at: now() };
             data.lists.push(list);
             const added = insertWords(list.id, pairs);
@@ -155,8 +156,8 @@ const store = (() => {
         },
 
         addWord(listId, pair) {
-            if (!data.lists.some((l) => l.id === listId)) throw new Error('List not found');
-            if (!insertWords(listId, [pair])) throw new Error('Enter both Dutch and English');
+            if (!data.lists.some((l) => l.id === listId)) throw new Error(tr('List not found'));
+            if (!insertWords(listId, [pair])) throw new Error(tr('Enter both Dutch and English'));
             save();
             return { ...data.words[data.words.length - 1] };
         },
@@ -179,6 +180,16 @@ const store = (() => {
             save();
         },
 
+        // Fills in the Chinese meaning of words that have none; `map` is { 'dutch|english': 'chinese' }.
+        setChinese(map) {
+            let changed = false;
+            for (const w of data.words) {
+                const zh = !w.chinese && map[`${w.dutch}|${w.english}`];
+                if (zh) { w.chinese = zh; changed = true; }
+            }
+            if (changed) save();
+        },
+
         // example_nl: null = not looked up yet, '' = no example found.
         setExample(id, exampleNl, exampleEn) {
             const w = findWord(id);
@@ -197,7 +208,7 @@ const store = (() => {
                     name: l.name,
                     created_at: l.created_at,
                     words: data.words.filter((w) => w.list_id === l.id).map((w) => ({
-                        dutch: w.dutch, english: w.english, chapter: w.chapter,
+                        dutch: w.dutch, english: w.english, chinese: w.chinese ?? null, chapter: w.chapter,
                         example_nl: w.example_nl, example_en: w.example_en,
                         correct: w.correct, incorrect: w.incorrect, known: w.known,
                         box: w.box, due: w.due, first_seen: w.first_seen,
@@ -209,7 +220,7 @@ const store = (() => {
         // Lists in the backup replace lists with the same name; other lists are kept.
         importData(backup) {
             if (!backup || backup.app !== 'woordjes' || !Array.isArray(backup.lists)) {
-                throw new Error('This is not a Woordjes backup file');
+                throw new Error(tr('This is not a Woordjes backup file'));
             }
             let lists = 0;
             let words = 0;
@@ -272,7 +283,7 @@ const audioStore = (() => {
         // Stores clips as raw bytes (more reliable than Blobs in older iOS IndexedDB).
         async importPack(pack, onProgress) {
             if (!pack || pack.app !== 'woordjes-audio' || typeof pack.clips !== 'object') {
-                throw new Error('This is not a Woordjes voice pack');
+                throw new Error(tr('This is not a Woordjes voice pack'));
             }
             const entries = Object.entries(pack.clips);
             const CHUNK = 100;
