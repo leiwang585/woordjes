@@ -121,9 +121,8 @@ learn* while it plays.
 **Settings → Language** switches the whole app between English and Simplified Chinese (中文). In
 Chinese, the screens, buttons and word meanings are shown in Chinese and the direction button reads
 *NL → 中*. The three built-in lists have Chinese meanings ([frontend/demo/zh.json](frontend/demo/zh.json),
-filled in on the device the first time you choose Chinese, so progress is kept). Words you add
-yourself can get a Chinese meaning in the *Add a word manually* form (shown in Chinese mode); words
-without one keep their English meaning, until you tap **Translate the words without a Chinese
+filled in on the device the first time you choose Chinese, so progress is kept). Words without a
+Chinese meaning keep their English meaning, until you tap **Translate the words without a Chinese
 meaning** in the Language card (Chinese mode): the app then translates their English glosses with
 Google Translate's web endpoint (no key, called straight from the device; the words are sent to
 Google, and the results are machine translations that can be wrong). Example sentences show a

@@ -498,9 +498,9 @@ async function renderLists(view) {
 }
 
 async function renderSettings(view) {
-    view.append(languageCard(), studyGuideCard(), el('h2', { class: 'section-title', text: tr('Add words') }));
+    view.append(languageCard(), studyGuideCard(), cardColorCard(), el('h2', { class: 'section-title', text: tr('Add words') }));
     await renderUpload(view);
-    view.append(el('h2', { class: 'section-title', text: tr('Preferences & data') }), cardColorCard(), voiceCard(), backupCard());
+    view.append(el('h2', { class: 'section-title', text: tr('Preferences & data') }), voiceCard(), backupCard());
 }
 
 /* ---------- Language ---------- */
@@ -952,54 +952,7 @@ async function renderUpload(view) {
                 tr('One pair per line, e.g. "de hond – the dog", or a two-column table.'),
                 fileInput),
             status),
-        preview,
-        renderManualAdd());
-}
-
-function renderManualAdd() {
-    const listSelect = el('select', { 'aria-label': tr('List') },
-        ...state.lists.map((l) => el('option', { value: String(l.id), text: l.name })),
-        el('option', { value: 'new', text: tr('+ New list…') }));
-    if (state.lists.some((l) => String(l.id) === state.listId)) listSelect.value = state.listId;
-    const newName = el('input', { type: 'text', placeholder: tr('New list name'), maxlength: '100' });
-    const nl = el('input', { type: 'text', placeholder: tr('Dutch (e.g. de hond)'), maxlength: '200', autocapitalize: 'off' });
-    const en = el('input', { type: 'text', placeholder: tr('English (e.g. the dog)'), maxlength: '200', autocapitalize: 'off' });
-    const zh = el('input', { type: 'text', placeholder: tr('Chinese (optional, e.g. 狗)'), maxlength: '200', autocapitalize: 'off', hidden: i18n.lang !== 'zh' });
-    const ch = el('input', { type: 'text', placeholder: tr('Chapter (optional)'), maxlength: '20', autocapitalize: 'off' });
-    const syncNew = () => { newName.hidden = listSelect.value !== 'new'; };
-    listSelect.addEventListener('change', syncNew);
-    syncNew();
-
-    const form = el('form', { class: 'stack' }, listSelect, newName, nl, en, zh, ch,
-        el('button', { class: 'btn primary', type: 'submit' }, tr('Add word')));
-
-    form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const pair = { dutch: nl.value.trim(), english: en.value.trim(), chinese: zh.value.trim() || null, chapter: ch.value.trim() || null };
-        if (!pair.dutch || !pair.english) return toast(tr('Enter both Dutch and English'));
-        try {
-            if (listSelect.value === 'new') {
-                const name = newName.value.trim();
-                if (!name) return toast(tr('Enter a list name'));
-                const list = store.createList(name, [pair]);
-                setList(list.id);
-                await loadLists();
-                listSelect.prepend(el('option', { value: String(list.id), text: list.name }));
-                listSelect.value = String(list.id);
-                newName.value = '';
-                syncNew();
-            } else {
-                store.addWord(Number(listSelect.value), pair);
-            }
-            toast(tr('Added "{name}"', { name: pair.dutch }));
-            nl.value = '';
-            en.value = '';
-            zh.value = '';
-            nl.focus();
-        } catch (err) { toast(err.message); }
-    });
-
-    return el('section', { class: 'card' }, el('h2', { text: tr('Add a word manually') }), form);
+        preview);
 }
 
 async function renderWords(view) {
