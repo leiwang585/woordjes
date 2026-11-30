@@ -81,10 +81,12 @@ The study bar on the Words/Cards/Quiz screens lets you choose:
 **Smart review** follows the forgetting curve with Leitner boxes: each word waits longer before it
 comes back the better you know it. **Know it** (or a right answer in Quiz) moves a word one box up;
 it returns after 1, 3, 7, 16, 35 and finally 90 days (±10%, so words don't all come back on the
-same day). **Still learn** (or a wrong answer) puts it back in the first box: it reappears a few
-cards later in the same session and is due again from tomorrow on. A session holds the words due
-today (most overdue first) followed by up to 20 new words a day; when you're done, *Learn 20 more
-new words* or *Review all* keep going. Answering a word right before it's due doesn't move it up.
+same day). **Still learn** (or a wrong answer) puts it back in the first box: it stays due today
+and reappears a few cards later in the same session, until you get it right. That right answer
+moves it to the second box, so it is next due on the following calendar day. A session holds the
+words due today (most overdue first) followed by up to 20 new words a day; when you're done,
+*Learn 20 more new words* or *Review all* keep going. Answering a word right before it's due
+doesn't move it up.
 The Lists screen shows how many words are due today. Progress from before Smart review counts:
 words marked known start in box 2 and come back within a few days.
 
