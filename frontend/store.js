@@ -1,5 +1,56 @@
 'use strict';
 
+/* ---------- Spaced repetition (Leitner boxes) ---------- */
+// box 0 = new, 1 = learning (again later today), 2–7 = reviewed after INTERVALS[box] days.
+// `due` is a local date 'YYYY-MM-DD'; `first_seen` is the day a word was first answered.
+
+const srs = (() => {
+    const INTERVALS = [0, 0, 1, 3, 7, 16, 35, 90];
+    const MAX_BOX = INTERVALS.length - 1;
+    const NEW_PER_DAY = 20;
+    const pad = (n) => String(n).padStart(2, '0');
+    const fmt = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const today = () => fmt(new Date());
+    const addDays = (day, n) => {
+        const [y, m, d] = day.split('-').map(Number);
+        return fmt(new Date(y, m - 1, d + n));
+    };
+    const daysBetween = (from, to) => {
+        const t = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+        return Math.round((t(to) - t(from)) / 86400000);
+    };
+    const isDay = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+    // ±10% spread so words learned together don't all come back on the same day.
+    const jitter = (days) => (days < 3 ? days : Math.round(days * (0.9 + Math.random() * 0.2)));
+
+    return {
+        MAX_BOX, NEW_PER_DAY, today, addDays, daysBetween, isDay,
+        isNew: (w) => !w.box,
+        isDue: (w, day = today()) => w.box > 0 && w.due <= day,
+
+        // Right: one box up (new words go straight to box 2). Wrong: back to box 1, due today.
+        // Answering a word early (before it's due) right keeps its schedule, so cramming can't
+        // push a word up several boxes in one day.
+        next(w, correct, day = today()) {
+            const box = w.box || 0;
+            if (!correct) return { box: 1, due: day };
+            if (box >= 2 && w.due > day) return { box, due: w.due };
+            const nextBox = Math.min(MAX_BOX, Math.max(2, box + 1));
+            return { box: nextBox, due: addDays(day, jitter(INTERVALS[nextBox])) };
+        },
+
+        // Schedule for words saved before spaced repetition existed.
+        initial(w, day = today()) {
+            if (Number.isInteger(w.box) && w.box >= 0 && w.box <= MAX_BOX && (w.box === 0 || isDay(w.due))) {
+                return { box: w.box, due: w.box ? w.due : null, first_seen: isDay(w.first_seen) ? w.first_seen : null };
+            }
+            if (w.known) return { box: 2, due: addDays(day, Math.floor(Math.random() * 4)), first_seen: null };
+            if (w.correct || w.incorrect) return { box: 1, due: day, first_seen: null };
+            return { box: 0, due: null, first_seen: null };
+        },
+    };
+})();
+
 /* All data lives on this device, in localStorage. No server is involved. */
 
 const store = (() => {
@@ -13,6 +64,11 @@ const store = (() => {
             if (d && Array.isArray(d.lists) && Array.isArray(d.words)) {
                 // Older data had no "known" flag: count words answered right more often than wrong.
                 for (const w of d.words) if (typeof w.known !== 'boolean') w.known = w.correct > w.incorrect;
+                const missing = d.words.filter((w) => w.box === undefined);
+                for (const w of d.words) Object.assign(w, srs.initial(w));
+                if (missing.length) {
+                    try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* saved with the next change */ }
+                }
                 return d;
             }
         } catch { /* corrupt or missing: start empty */ }
@@ -43,11 +99,12 @@ const store = (() => {
             if (!dutch || !english) continue;
             const correct = count(p.correct);
             const incorrect = count(p.incorrect);
+            const known = typeof p.known === 'boolean' ? p.known : correct > incorrect;
             data.words.push({
                 id: newId(), list_id: listId, dutch, english, chapter: chapterOf(p.chapter),
                 example_nl: optional(p.example_nl), example_en: optional(p.example_en),
-                correct, incorrect,
-                known: typeof p.known === 'boolean' ? p.known : correct > incorrect,
+                correct, incorrect, known,
+                ...srs.initial({ box: p.box, due: p.due, first_seen: p.first_seen, known, correct, incorrect }),
             });
             added++;
         }
@@ -68,6 +125,17 @@ const store = (() => {
             return data.words
                 .filter((w) => listId == null || w.list_id === listId)
                 .map((w) => ({ ...w }));
+        },
+
+        word(id) {
+            const w = findWord(id);
+            return w ? { ...w } : null;
+        },
+
+        // New words still allowed today (across all lists).
+        newLeftToday() {
+            const day = srs.today();
+            return Math.max(0, srs.NEW_PER_DAY - data.words.filter((w) => w.first_seen === day).length);
         },
 
         createList(name, pairs = []) {
@@ -98,12 +166,16 @@ const store = (() => {
             save();
         },
 
-        // "Known" follows the latest answer: flashcards skip known words.
+        // Moves the word between Leitner boxes; "known" (skipped by flashcards in the
+        // non-Smart orders) means it's past the learning stage.
         recordResult(id, correct) {
             const w = findWord(id);
             if (!w) return;
             if (correct) w.correct++; else w.incorrect++;
-            w.known = Boolean(correct);
+            const day = srs.today();
+            if (!w.box) w.first_seen = day;
+            Object.assign(w, srs.next(w, correct, day));
+            w.known = w.box >= 2;
             save();
         },
 
@@ -128,6 +200,7 @@ const store = (() => {
                         dutch: w.dutch, english: w.english, chapter: w.chapter,
                         example_nl: w.example_nl, example_en: w.example_en,
                         correct: w.correct, incorrect: w.incorrect, known: w.known,
+                        box: w.box, due: w.due, first_seen: w.first_seen,
                     })),
                 })),
             };

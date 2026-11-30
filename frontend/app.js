@@ -6,9 +6,16 @@ const state = {
     words: [], // listWords filtered by the selected chapter
     listId: localStorage.getItem('listId') || 'all',
     direction: localStorage.getItem('direction') || 'nl-en',
-    order: localStorage.getItem('order') || 'random',
+    order: localStorage.getItem('order') || 'smart',
     chapter: localStorage.getItem('chapter') || 'all',
 };
+
+// Smart (spaced repetition) became the default order; switch existing installs to it once.
+if (!localStorage.getItem('smartIntroduced')) {
+    state.order = 'smart';
+    localStorage.setItem('order', 'smart');
+    localStorage.setItem('smartIntroduced', '1');
+}
 
 /* ---------- Helpers ---------- */
 
@@ -74,13 +81,15 @@ const byChapter = (a, b) => (a.chapter == null) - (b.chapter == null)
 const alphaKey = (w) => stripArticle(normalize(promptOf(w)));
 
 // 'seq' follows the chapters, then the original list order; 'alpha' sorts by the prompt word.
+// Outside its own deck, 'smart' (spaced repetition) shuffles like 'random'.
 function orderWords(words, order = state.order) {
-    if (order === 'random') return shuffle(words);
+    if (order === 'random' || order === 'smart') return shuffle(words);
     if (order === 'alpha') return [...words].sort((a, b) => collator.compare(alphaKey(a), alphaKey(b)) || a.id - b.id);
     return [...words].sort((a, b) => byChapter(a, b) || a.id - b.id);
 }
 
 // Sequential/A–Z remember the last answered word per mode and selection, to continue there.
+const resumes = () => state.order === 'seq' || state.order === 'alpha';
 const resumeKey = (mode) => [mode, state.listId, state.chapter, state.order, state.direction].join('|');
 
 function resumeMap() {
@@ -92,7 +101,7 @@ function resumeMap() {
 }
 
 function rememberPosition(mode, word) {
-    if (state.order === 'random') return;
+    if (!resumes()) return;
     const map = resumeMap();
     if (word) map[resumeKey(mode)] = word.id; else delete map[resumeKey(mode)];
     localStorage.setItem('resume', JSON.stringify(map));
@@ -101,13 +110,56 @@ function rememberPosition(mode, word) {
 // Ordered words, starting right after the word last answered in this mode.
 function resumeOrder(words, mode) {
     const seq = orderWords(words);
-    if (state.order === 'random') return seq;
+    if (!resumes()) return seq;
     const i = seq.findIndex((w) => w.id === resumeMap()[resumeKey(mode)]);
     return i < 0 ? seq : [...seq.slice(i + 1), ...seq.slice(0, i + 1)];
 }
 
-// Random favours weak words; other orders step through the list and wrap around.
+/* ---------- Smart order (spaced repetition, see srs in store.js) ---------- */
+
+const byDue = (a, b) => a.due.localeCompare(b.due) || a.box - b.box;
+
+// Words due today (most overdue first), then new words up to today's limit (plus `extraNew`).
+function smartDeck(words, extraNew = 0) {
+    const day = srs.today();
+    const due = shuffle(words.filter((w) => srs.isDue(w, day))).sort(byDue);
+    const fresh = orderWords(words.filter(srs.isNew), 'seq').slice(0, store.newLeftToday() + extraNew);
+    return [...due, ...fresh];
+}
+
+// "Next review tomorrow (12 words)" for the caught-up screens.
+function nextReviewText(words) {
+    const day = srs.today();
+    const upcoming = words.filter((w) => w.box > 0 && w.due > day).map((w) => w.due).sort();
+    if (!upcoming.length) return '';
+    const first = upcoming[0];
+    const n = upcoming.filter((d) => d === first).length;
+    const days = srs.daysBetween(day, first);
+    const when = days === 1 ? 'tomorrow' : `in ${days} days`;
+    return `Next review ${when} (${n} ${n === 1 ? 'word' : 'words'}).`;
+}
+
+// Quiz in Smart order: due words first, then new ones; afterwards weak words at random.
+// The last few words are held back so a missed word returns after a short gap.
+function smartPicker(words) {
+    const recent = [];
+    const gap = Math.min(3, words.length - 1);
+    return () => {
+        const day = srs.today();
+        const free = words.filter((w) => !recent.includes(w.id));
+        let w = free.filter((x) => srs.isDue(x, day)).sort(byDue)[0];
+        if (!w && store.newLeftToday() > 0) w = orderWords(free.filter(srs.isNew), 'seq')[0];
+        if (!w) w = pickWord(free.length ? free : words);
+        recent.push(w.id);
+        while (recent.length > gap) recent.shift();
+        return w;
+    };
+}
+
+// Random favours weak words; Smart follows the review schedule; other orders step through
+// the list and wrap around.
 function wordPicker(words, mode) {
+    if (state.order === 'smart') return smartPicker(words);
     if (state.order === 'random') {
         let last = null;
         return () => (last = pickWord(words, last?.id));
@@ -251,11 +303,10 @@ function speakButton(getText, extraClass = '') {
 }
 
 function recordResult(word, correct) {
-    if (correct) word.correct++; else word.incorrect++;
-    word.known = Boolean(correct);
     try {
         store.recordResult(word.id, correct);
     } catch (e) { toast(e.message); }
+    Object.assign(word, store.word(word.id)); // counts and the new review schedule
 }
 
 // Looks up (and saves) a word's example sentence; example_nl is '' when none exists.
@@ -370,14 +421,17 @@ async function renderLists(view) {
         return;
     }
     const words = store.words();
+    const day = srs.today();
     const stats = new Map();
     for (const w of words) {
-        const s = stats.get(w.list_id) || { total: 0, learned: 0 };
+        const s = stats.get(w.list_id) || { total: 0, learned: 0, due: 0 };
         s.total++;
         if (isLearned(w)) s.learned++;
+        if (srs.isDue(w, day)) s.due++;
         stats.set(w.list_id, s);
     }
     const learned = words.filter(isLearned).length;
+    const due = words.filter((w) => srs.isDue(w, day)).length;
 
     const study = (id) => { setList(id); location.hash = '#cards'; };
     const browse = (id) => { setList(id); location.hash = '#words'; };
@@ -386,20 +440,20 @@ async function renderLists(view) {
 
     view.append(el('section', { class: 'hero' },
         el('div', { class: 'hero-stats' },
-            stat(words.length, 'words'), stat(learned, 'learned'), stat(state.lists.length, state.lists.length === 1 ? 'list' : 'lists')),
+            stat(words.length, 'words'), stat(learned, 'learned'), stat(due, 'due today'), stat(state.lists.length, state.lists.length === 1 ? 'list' : 'lists')),
         progressBar(words.length ? learned / words.length : 0, 'light'),
         el('button', { class: 'btn hero-btn', type: 'button', onclick: () => study('all') }, 'Study all words')));
 
     view.append(el('h2', { class: 'section-title', text: 'Your lists' }));
 
     for (const list of state.lists) {
-        const s = stats.get(list.id) || { total: 0, learned: 0 };
+        const s = stats.get(list.id) || { total: 0, learned: 0, due: 0 };
         view.append(el('div', { class: 'list-card' },
             el('div', { class: 'list-top' },
                 el('div', { class: 'avatar', style: `--hue:${(list.id * 67) % 360}`, text: list.name.trim()[0]?.toUpperCase() || '?' }),
                 el('div', { class: 'info' },
                     el('div', { class: 'name', text: list.name }),
-                    el('div', { class: 'muted', text: `${s.learned} / ${list.word_count} learned · ${list.created_at.slice(0, 10)}` })),
+                    el('div', { class: 'muted', text: `${s.learned} / ${list.word_count} learned${s.due ? ` · ${s.due} due` : ''} · ${list.created_at.slice(0, 10)}` })),
                 el('button', {
                     class: 'icon-btn', type: 'button', 'aria-label': `Delete ${list.name}`,
                     onclick: () => {
@@ -851,8 +905,8 @@ async function renderWords(view) {
     const search = el('input', { type: 'search', placeholder: 'Search…', autocapitalize: 'off' });
     const container = el('div');
     const count = el('h2');
-    // Shuffling a word list isn't useful to browse, so Random shows it sequentially here.
-    let words = orderWords(state.words, state.order === 'random' ? 'seq' : state.order);
+    // Shuffling a word list isn't useful to browse, so Random and Smart show it sequentially here.
+    let words = orderWords(state.words, resumes() ? state.order : 'seq');
 
     const draw = () => {
         const q = normalize(search.value);
@@ -884,6 +938,7 @@ async function renderWords(view) {
 }
 
 const AUTO_PAUSE_MS = 3000;
+const RELEARN_GAP = 4; // a missed card returns after this many other cards (Smart order)
 let autoTimer = null;
 
 async function renderCards(view) {
@@ -894,11 +949,13 @@ async function renderCards(view) {
         return;
     }
 
-    // Known words are skipped; a "review" round shows them too.
+    // Known words are skipped; a "review" round shows them too. In Smart order the deck holds
+    // the words due today plus new ones, and a missed word comes back a few cards later.
     let deck = [];
     let index = 0;
     let missed = [];
     let tracking = true; // remember the position (not in "practice missed" rounds)
+    const smart = state.order === 'smart';
 
     const langLabel = (dutch) => (dutch ? 'Nederlands' : 'English');
     const frontLabel = el('span', { class: 'face-label' });
@@ -1061,8 +1118,13 @@ async function renderCards(view) {
             renderExample(w);
         }, wasFlipped ? 250 : 0);
         loadExample(w).then(renderExample);
-        const hidden = state.words.filter((x) => x.known).length;
-        counter.textContent = `${index + 1} / ${deck.length}` + (reviewing || !hidden ? '' : ` · ${hidden} known`);
+        if (smart) {
+            const fresh = deck.slice(index).filter(srs.isNew).length;
+            counter.textContent = `${index + 1} / ${deck.length}` + (fresh ? ` · ${fresh} new` : '');
+        } else {
+            const hidden = state.words.filter((x) => x.known).length;
+            counter.textContent = `${index + 1} / ${deck.length}` + (reviewing || !hidden ? '' : ` · ${hidden} known`);
+        }
         progress.firstChild.style.width = `${(index / deck.length) * 100}%`;
         if (nlFirst) speak(w.dutch, cardSpeaker);
         if (deck[index + 1]) loadExample(deck[index + 1]);
@@ -1072,7 +1134,8 @@ async function renderCards(view) {
         const w = deck[index];
         recordResult(w, known);
         if (tracking) rememberPosition('cards', w);
-        if (!known) missed.push(w);
+        if (!known && !missed.includes(w)) missed.push(w);
+        if (!known && smart) deck.splice(Math.min(deck.length, index + 1 + RELEARN_GAP), 0, w);
         index++;
         if (index < deck.length) {
             show();
@@ -1087,16 +1150,40 @@ async function renderCards(view) {
         stopSpeaking();
         study.hidden = true;
         if (tracking) rememberPosition('cards', null); // next round starts at the beginning
-        const knew = deck.length - missed.length;
-        const pct = Math.round((knew / deck.length) * 100);
+        const total = new Set(deck).size; // Smart decks repeat missed words
+        const knew = total - missed.length;
+        const pct = Math.round((knew / total) * 100);
         const left = state.words.filter((x) => !x.known).length;
+        const freshLeft = state.words.filter(srs.isNew).length;
+        const more = Math.min(srs.NEW_PER_DAY, freshLeft);
         summary.replaceChildren(
             el('div', { class: 'ring', style: `--p:${pct}` }, el('span', { text: `${pct}%` })),
             el('h2', { text: pct === 100 ? 'Perfect! Goed gedaan!' : 'Round complete!' }),
-            el('p', { class: 'muted', text: `You knew ${knew} of ${deck.length} words.` }),
+            el('p', { class: 'muted', text: `You knew ${knew} of ${total} words${smart ? ' the first time' : ''}.` }),
+            smart ? el('p', { class: 'muted', text: nextReviewText(state.words) }) : null,
             el('div', { class: 'stack' },
                 missed.length ? el('button', { class: 'btn primary', type: 'button', onclick: () => start(missed, { track: false }) }, `Practice ${missed.length} missed`) : null,
-                left ? el('button', { class: 'btn', type: 'button', onclick: () => start() }, `Continue with ${left} words to learn`) : null,
+                smart && more ? el('button', { class: 'btn', type: 'button', onclick: () => start(null, { extraNew: more }) }, `Learn ${more} more new words`) : null,
+                !smart && left ? el('button', { class: 'btn', type: 'button', onclick: () => start() }, `Continue with ${left} words to learn`) : null,
+                el('button', { class: 'btn', type: 'button', onclick: () => start(state.words, { review: true }) }, `Review all ${state.words.length} words`)));
+        summary.hidden = false;
+    }
+
+    // Smart order with nothing due and no new words left for today.
+    function caughtUp() {
+        setAuto(false);
+        study.hidden = true;
+        const freshLeft = state.words.filter(srs.isNew).length;
+        const more = Math.min(srs.NEW_PER_DAY, freshLeft);
+        summary.replaceChildren(
+            el('div', { class: 'empty-icon', text: '🎉' }),
+            el('h2', { text: 'All caught up!' }),
+            el('p', { class: 'muted', text: [
+                freshLeft ? `No reviews due, and you've had today's ${srs.NEW_PER_DAY} new words.` : 'No reviews due.',
+                nextReviewText(state.words),
+            ].filter(Boolean).join(' ') }),
+            el('div', { class: 'stack' },
+                more ? el('button', { class: 'btn primary', type: 'button', onclick: () => start(null, { extraNew: more }) }, `Learn ${more} more new words`) : null,
                 el('button', { class: 'btn', type: 'button', onclick: () => start(state.words, { review: true }) }, `Review all ${state.words.length} words`)));
         summary.hidden = false;
     }
@@ -1113,18 +1200,20 @@ async function renderCards(view) {
     }
 
     let reviewing = false;
-    function start(words = null, { track = true, review = false } = {}) {
+    function start(words = null, { track = true, review = false, extraNew = 0 } = {}) {
         tracking = track && !review;
         reviewing = review;
         if (words) {
             deck = tracking ? resumeOrder(words, 'cards') : orderWords(words);
+        } else if (smart) {
+            deck = smartDeck(state.words, extraNew);
         } else {
             deck = resumeOrder(state.words, 'cards').filter((w) => !w.known);
         }
         index = 0;
         missed = [];
         setAuto(false);
-        if (!deck.length) return allKnown();
+        if (!deck.length) return smart ? caughtUp() : allKnown();
         summary.hidden = true;
         study.hidden = false;
         show();

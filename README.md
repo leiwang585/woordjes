@@ -73,11 +73,22 @@ Lists with chapters get a chapter filter in the study bar.
 
 The study bar on the Words/Cards/Quiz screens lets you choose:
 
-- **Order**: *Random* (Quiz favours words you often get wrong), *Sequential*
-  (by chapter, then the order of the original list), or *A–Z* (alphabetical by the prompt word).
+- **Order**: *Smart review* (spaced repetition, the default — see below), *Random* (Quiz favours
+  words you often get wrong), *Sequential* (by chapter, then the order of the original list), or
+  *A–Z* (alphabetical by the prompt word).
 - **Chapter**: all chapters or a single chapter (shown only when the list has chapters).
 
-Flashcards skip words you know: **Know it** marks a word as known and it leaves the deck;
+**Smart review** follows the forgetting curve with Leitner boxes: each word waits longer before it
+comes back the better you know it. **Know it** (or a right answer in Quiz) moves a word one box up;
+it returns after 1, 3, 7, 16, 35 and finally 90 days (±10%, so words don't all come back on the
+same day). **Still learn** (or a wrong answer) puts it back in the first box: it reappears a few
+cards later in the same session and is due again from tomorrow on. A session holds the words due
+today (most overdue first) followed by up to 20 new words a day; when you're done, *Learn 20 more
+new words* or *Review all* keep going. Answering a word right before it's due doesn't move it up.
+The Lists screen shows how many words are due today. Progress from before Smart review counts:
+words marked known start in box 2 and come back within a few days.
+
+In the other orders, flashcards skip words you know: **Know it** marks a word as known and it leaves the deck;
 **Still learn** (or a wrong answer in Quiz) brings it back. When everything is known,
 **Review all** goes through every word again. In *Sequential* and *A–Z* order, the app continues
 where you left off, separately for each list, chapter and mode.
