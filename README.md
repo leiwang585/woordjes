@@ -123,7 +123,9 @@ Chinese, the screens, buttons and word meanings are shown in Chinese and the dir
 *NL → 中*. The three built-in lists have Chinese meanings ([frontend/demo/zh.json](frontend/demo/zh.json),
 filled in on the device the first time you choose Chinese, so progress is kept). Words you add
 yourself can get a Chinese meaning in the *Add a word manually* form (shown in Chinese mode); words
-without one keep their English meaning. Example sentences keep their English translation. Backups
+without one keep their English meaning. Example sentences show a Chinese translation when
+[Tatoeba](https://tatoeba.org) has one (its Traditional characters are converted to Simplified with
+[frontend/t2s.js](frontend/t2s.js)), otherwise the English translation. Backups
 include the Chinese meanings.
 
 ## Example sentences

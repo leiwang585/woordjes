@@ -298,22 +298,40 @@ function recordResult(word, correct) {
     Object.assign(word, store.word(word.id)); // counts and the new review schedule
 }
 
-// Looks up (and saves) a word's example sentence; example_nl is '' when none exists.
+// Looks up (and saves) a word's example sentence; the sentence is '' when none exists. In Chinese
+// the example comes with a Chinese translation when Tatoeba has one, else with the English one.
 const exampleRequests = new Map();
-function loadExample(word) {
-    if (word.example_nl != null) return Promise.resolve(word);
-    if (!exampleRequests.has(word.id)) {
-        exampleRequests.set(word.id, findExample(word.dutch)
+function lookupExample(word, lang) {
+    const key = `${word.id}|${lang}`;
+    if (!exampleRequests.has(key)) {
+        exampleRequests.set(key, findExample(word.dutch, lang)
             .then((found) => {
-                const [nl, en] = found || ['', ''];
-                Object.assign(word, { example_nl: nl, example_en: en });
-                store.setExample(word.id, nl, en);
-                return word;
+                const [nl, translation] = found || ['', ''];
+                if (lang === 'cmn') {
+                    Object.assign(word, { zh_example_nl: nl, zh_example: translation });
+                    store.setChineseExample(word.id, nl, translation);
+                } else {
+                    Object.assign(word, { example_nl: nl, example_en: translation });
+                    store.setExample(word.id, nl, translation);
+                }
             })
-            .catch(() => word) // offline or service down: try again next time
-            .finally(() => exampleRequests.delete(word.id)));
+            .catch(() => { /* offline or service down: try again next time */ })
+            .finally(() => exampleRequests.delete(key)));
     }
-    return exampleRequests.get(word.id);
+    return exampleRequests.get(key);
+}
+
+async function loadExample(word) {
+    const zh = i18n.lang === 'zh';
+    if (zh && word.zh_example == null) await lookupExample(word, 'cmn');
+    if (word.example_nl == null && !(zh && word.zh_example)) await lookupExample(word, 'eng');
+    return word;
+}
+
+// [Dutch sentence, translation] to show on the card.
+function exampleOf(word) {
+    if (i18n.lang === 'zh' && word.zh_example) return [word.zh_example_nl, word.zh_example];
+    return [word.example_nl || '', word.example_en || ''];
 }
 
 /* ---------- Answer checking ---------- */
@@ -1008,9 +1026,10 @@ async function renderCards(view) {
     let backWordId = null;
     const renderExample = (w) => {
         if (w.id !== backWordId) return; // the card moved on meanwhile
-        exampleNl.textContent = w.example_nl || '';
-        exampleEn.textContent = w.example_en || '';
-        backExample.hidden = !w.example_nl;
+        const [nl, translation] = exampleOf(w);
+        exampleNl.textContent = nl;
+        exampleEn.textContent = translation;
+        backExample.hidden = !nl;
     };
     const isFlipped = () => card.classList.contains('flipped');
     // In EN → NL mode the speaker would give the answer away, so it appears after flipping.

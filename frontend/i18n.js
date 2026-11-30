@@ -192,6 +192,7 @@ const i18n = (() => {
     };
 
     let lang = localStorage.getItem('language') === 'zh' ? 'zh' : 'en';
+    let t2s = null;
     const show = (code) => (lang === 'zh' && code === 'EN' ? '中' : code);
 
     function t(key, vars) {
@@ -211,6 +212,14 @@ const i18n = (() => {
         // The word's meaning in the chosen language; words without a Chinese meaning show English.
         meaning: (w) => (lang === 'zh' && w.chinese ? w.chinese : w.english),
         meaningLanguage: () => (lang === 'zh' ? '中文' : 'English'),
+        // Traditional -> Simplified characters (see t2s.js).
+        simplify(text) {
+            if (!t2s) {
+                const simp = [...T2S.simp]; // some characters are outside the BMP, so index by code point
+                t2s = new Map([...T2S.trad].map((c, i) => [c, simp[i]]));
+            }
+            return [...text].map((c) => t2s.get(c) ?? c).join('');
+        },
         direction: (a, b) => `${show(a)} → ${show(b)}`,
         chapterLabel(c) {
             if (lang === 'zh' && CHAPTERS_ZH[c]) return CHAPTERS_ZH[c];

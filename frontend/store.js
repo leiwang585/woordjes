@@ -104,6 +104,7 @@ const store = (() => {
                 id: newId(), list_id: listId, dutch, english, chapter: chapterOf(p.chapter),
                 example_nl: optional(p.example_nl), example_en: optional(p.example_en),
                 chinese: text(p.chinese) || null,
+                zh_example_nl: optional(p.zh_example_nl), zh_example: optional(p.zh_example),
                 correct, incorrect, known,
                 ...srs.initial({ box: p.box, due: p.due, first_seen: p.first_seen, known, correct, incorrect }),
             });
@@ -181,10 +182,17 @@ const store = (() => {
         },
 
         // Fills in the Chinese meaning of words that have none; `map` is { 'dutch|english': 'chinese' }.
+        // A word whose English differs from the built-in list (an older copy) is matched by its
+        // Dutch text when that is unambiguous.
         setChinese(map) {
+            const byDutch = new Map();
+            for (const [key, zh] of Object.entries(map)) {
+                const dutch = key.split('|')[0];
+                byDutch.set(dutch, byDutch.has(dutch) ? null : zh);
+            }
             let changed = false;
             for (const w of data.words) {
-                const zh = !w.chinese && map[`${w.dutch}|${w.english}`];
+                const zh = !w.chinese && (map[`${w.dutch}|${w.english}`] || byDutch.get(w.dutch));
                 if (zh) { w.chinese = zh; changed = true; }
             }
             if (changed) save();
@@ -199,6 +207,15 @@ const store = (() => {
             save();
         },
 
+        // Same for the example with a Chinese translation (zh_example).
+        setChineseExample(id, exampleNl, exampleZh) {
+            const w = findWord(id);
+            if (!w) return;
+            w.zh_example_nl = exampleNl;
+            w.zh_example = exampleZh;
+            save();
+        },
+
         exportData() {
             return {
                 app: 'woordjes',
@@ -210,7 +227,7 @@ const store = (() => {
                     words: data.words.filter((w) => w.list_id === l.id).map((w) => ({
                         dutch: w.dutch, english: w.english, chinese: w.chinese ?? null, chapter: w.chapter,
                         example_nl: w.example_nl, example_en: w.example_en,
-                        correct: w.correct, incorrect: w.incorrect, known: w.known,
+                        zh_example_nl: w.zh_example_nl ?? null, zh_example: w.zh_example ?? null, incorrect: w.incorrect, known: w.known,
                         box: w.box, due: w.due, first_seen: w.first_seen,
                     })),
                 })),
@@ -309,20 +326,20 @@ function exampleSearchTerm(dutch) {
     return t.replace(/"/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[\s-]+|[\s-]+$/g, '');
 }
 
-async function tatoebaQuery(q) {
+async function tatoebaQuery(q, lang) {
     const params = new URLSearchParams({
-        lang: 'nld', q, 'trans:lang': 'eng', is_unapproved: 'no', sort: 'relevance', limit: '40',
+        lang: 'nld', q, 'trans:lang': lang, is_unapproved: 'no', sort: 'relevance', limit: '40',
     });
     const res = await fetch(`${TATOEBA_URL}?${params}`);
     if (!res.ok) throw new Error(`Tatoeba error ${res.status}`);
     return (await res.json()).data || [];
 }
 
-function pickExample(sentences) {
+function pickExample(sentences, lang) {
     let best = null;
     for (const s of sentences) {
         const translations = (s.translations || [])
-            .filter((t) => t.lang === 'eng' && !t.is_unapproved)
+            .filter((t) => t.lang === lang && !t.is_unapproved)
             .sort((a, b) => Number(Boolean(b.is_direct)) - Number(Boolean(a.is_direct)));
         const words = s.text.split(/\s+/).filter(Boolean).length;
         if (!translations.length || words > 14) continue;
@@ -335,14 +352,15 @@ function pickExample(sentences) {
     return best && [best.dutch, best.english];
 }
 
-// Resolves to [dutch, english] or null if none exists; rejects on network errors.
-async function findExample(dutch) {
+// Resolves to [dutch, translation] or null if none exists; rejects on network errors.
+// lang is the Tatoeba code of the translation: 'eng' or 'cmn' (Chinese, converted to Simplified).
+async function findExample(dutch, lang = 'eng') {
     const term = exampleSearchTerm(dutch);
     if (!term) return null;
     const exact = term.includes(' ') ? `"${term}"` : `=${term}`;
     for (const q of new Set([exact, `"${term}"`])) {
-        const found = pickExample(await tatoebaQuery(q));
-        if (found) return found;
+        const found = pickExample(await tatoebaQuery(q, lang), lang);
+        if (found) return lang === 'cmn' ? [found[0], i18n.simplify(found[1])] : found;
     }
     return null;
 }
