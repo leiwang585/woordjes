@@ -6,16 +6,9 @@ const state = {
     words: [], // listWords filtered by the selected chapter
     listId: localStorage.getItem('listId') || 'all',
     direction: localStorage.getItem('direction') || 'nl-en',
-    order: localStorage.getItem('order') || 'smart',
+    order: ['seq', 'alpha', 'smart'].includes(localStorage.getItem('order')) ? localStorage.getItem('order') : 'seq',
     chapter: localStorage.getItem('chapter') || 'all',
 };
-
-// Smart (spaced repetition) became the default order; switch existing installs to it once.
-if (!localStorage.getItem('smartIntroduced')) {
-    state.order = 'smart';
-    localStorage.setItem('order', 'smart');
-    localStorage.setItem('smartIntroduced', '1');
-}
 
 /* ---------- Helpers ---------- */
 
@@ -81,9 +74,9 @@ const byChapter = (a, b) => (a.chapter == null) - (b.chapter == null)
 const alphaKey = (w) => stripArticle(normalize(promptOf(w)));
 
 // 'seq' follows the chapters, then the original list order; 'alpha' sorts by the prompt word.
-// Outside its own deck, 'smart' (spaced repetition) shuffles like 'random'.
+// Outside its own deck, 'smart' (spaced repetition) shuffles.
 function orderWords(words, order = state.order) {
-    if (order === 'random' || order === 'smart') return shuffle(words);
+    if (order === 'smart') return shuffle(words);
     if (order === 'alpha') return [...words].sort((a, b) => collator.compare(alphaKey(a), alphaKey(b)) || a.id - b.id);
     return [...words].sort((a, b) => byChapter(a, b) || a.id - b.id);
 }
@@ -156,14 +149,9 @@ function smartPicker(words) {
     };
 }
 
-// Random favours weak words; Smart follows the review schedule; other orders step through
-// the list and wrap around.
+// Smart follows the review schedule; Sequential and A–Z step through the list and wrap around.
 function wordPicker(words, mode) {
     if (state.order === 'smart') return smartPicker(words);
-    if (state.order === 'random') {
-        let last = null;
-        return () => (last = pickWord(words, last?.id));
-    }
     const seq = resumeOrder(words, mode);
     let i = -1;
     return () => seq[(i = (i + 1) % seq.length)];
@@ -474,9 +462,19 @@ async function renderLists(view) {
 }
 
 async function renderSettings(view) {
-    view.append(el('h2', { class: 'section-title', text: 'Add words' }));
+    view.append(studyGuideCard(), el('h2', { class: 'section-title', text: 'Add words' }));
     await renderUpload(view);
     view.append(el('h2', { class: 'section-title', text: 'Preferences & data' }), cardColorCard(), voiceCard(), backupCard());
+}
+
+function studyGuideCard() {
+    const item = (title, text) => el('li', {}, el('strong', { text: `${title}: ` }), text);
+    return el('section', { class: 'card backup-card' },
+        el('h2', { text: 'How to study' }),
+        el('ul', { class: 'muted small-print' },
+            item('Sequential', 'go through a list in order to learn new words. ✓ Know it hides a word; ✗ Still learn keeps it for the next round.'),
+            item('Smart review', 'daily revision. Words come back after 1, 3, 7, 16, 35 and 90 days; a ✗ brings the word back today.'),
+            item('Tip', 'learn with Sequential, then do Smart review every day.')));
 }
 
 /* ---------- Card color ---------- */
@@ -905,7 +903,7 @@ async function renderWords(view) {
     const search = el('input', { type: 'search', placeholder: 'Search…', autocapitalize: 'off' });
     const container = el('div');
     const count = el('h2');
-    // Shuffling a word list isn't useful to browse, so Random and Smart show it sequentially here.
+    // Shuffling a word list isn't useful to browse, so Smart shows it sequentially here.
     let words = orderWords(state.words, resumes() ? state.order : 'seq');
 
     const draw = () => {

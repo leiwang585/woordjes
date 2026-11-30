@@ -73,27 +73,38 @@ Lists with chapters get a chapter filter in the study bar.
 
 The study bar on the Words/Cards/Quiz screens lets you choose:
 
-- **Order**: *Smart review* (spaced repetition, the default — see below), *Random* (Quiz favours
-  words you often get wrong), *Sequential* (by chapter, then the order of the original list), or
-  *A–Z* (alphabetical by the prompt word).
+- **Order**: *Sequential* (the default: by chapter, then the order of the original list),
+  *Smart review* (spaced repetition, see below), or *A–Z* (alphabetical by the prompt word).
 - **Chapter**: all chapters or a single chapter (shown only when the list has chapters).
 
-**Smart review** follows the forgetting curve with Leitner boxes: each word waits longer before it
-comes back the better you know it. **Know it** (or a right answer in Quiz) moves a word one box up;
-it returns after 1, 3, 7, 16, 35 and finally 90 days (±10%, so words don't all come back on the
-same day). **Still learn** (or a wrong answer) puts it back in the first box: it stays due today
-and reappears a few cards later in the same session, until you get it right. That right answer
-moves it to the second box, so it is next due on the following calendar day. A session holds the
-words due today (most overdue first) followed by up to 20 new words a day; when you're done,
-*Learn 20 more new words* or *Review all* keep going. Answering a word right before it's due
-doesn't move it up.
-The Lists screen shows how many words are due today. Progress from before Smart review counts:
-words marked known start in box 2 and come back within a few days.
+### How *Know it* and *Still learn* work
 
-In the other orders, flashcards skip words you know: **Know it** marks a word as known and it leaves the deck;
-**Still learn** (or a wrong answer in Quiz) brings it back. When everything is known,
-**Review all** goes through every word again. In *Sequential* and *A–Z* order, the app continues
-where you left off, separately for each list, chapter and mode.
+Every word has a box (0 = new, 1 = learning, 2–7 = learned, reviewed after longer and longer gaps).
+**Know it** and **Still learn** (or a right/wrong answer in Quiz) update that box in every order, so
+the orders share one progress. A word in box 2 or higher counts as *known*.
+
+| | ✓ Know it | ✗ Still learn |
+|---|---|---|
+| **Effect on the word** | Moves up one box (a new word goes to box 2, due the next day). | Back to box 1, due today. |
+| **Sequential / A–Z** | The word is known and leaves the deck: later rounds skip it. | The word stays in the deck and comes back the next time you go through the list, not in the same round. |
+| **Smart review** | The word is scheduled further out: 1, 3, 7, 16, 35, then 90 days. | The word comes back about 4 cards later in the same session, until you get it right. |
+
+- **Sequential / A–Z** show every word in box 0 or 1, in order, and continue where you left off
+  (separately for each list, chapter and mode). Due dates are ignored: known words only return via
+  **Review all**. Use it to learn new words.
+- **Smart review** shows the words due today (most overdue first), then up to 20 new words a day.
+  When you're done, *Learn 20 more new words* or *Review all* keep going. Use it for daily revision.
+- Intervals have a ±10% spread so words don't all come back on the same day. "Next day" means the
+  next calendar day on your device. A right answer before a word is due doesn't move it up, so
+  cramming can't push a word to the 90-day box in one day.
+- Between the orders: a word you mark ✓ in Sequential is due tomorrow in Smart review, and a word
+  you mark ✗ is due today. A word Smart review has moved to box 2+ disappears from Sequential, and a
+  word you miss there shows up in Sequential again. New words learned in either mode count toward
+  the 20 a day.
+- The Lists screen shows how many words are due today. Progress from before Smart review counts:
+  words marked known start in box 2 and come back within a few days.
+- **Review all** shows every word in either order; answers there count too (a ✗ on a well-known
+  word drops it to box 1).
 
 Swipe the card left (one finger) for the next card, or right for the previous one; on a computer
 the ← and → arrow keys do the same. Swiping doesn't mark the word, and after the last card it
