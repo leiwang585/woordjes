@@ -36,6 +36,34 @@
     }
 }
 
+/* Card colors (chosen in Settings). Soft tints with dark text on the back are easier on the eyes. */
+:root {
+    --card-front: var(--surface);
+    --card-back: var(--grad);
+    --card-back-text: #fff;
+    --card-back-muted: rgba(255, 255, 255, .8);
+    --card-back-line: rgba(255, 255, 255, .35);
+}
+
+:root[data-card-color] {
+    --card-back-muted: color-mix(in srgb, var(--card-back-text) 65%, transparent);
+    --card-back-line: color-mix(in srgb, var(--card-back-text) 20%, transparent);
+}
+
+:root[data-card-color="green"] { --card-front: #eef6ea; --card-back: #d3e8ca; --card-back-text: #1f3a1c; }
+:root[data-card-color="blue"] { --card-front: #ecf3f8; --card-back: #cfe2ef; --card-back-text: #1a3448; }
+:root[data-card-color="sand"] { --card-front: #faf5e9; --card-back: #eee2c6; --card-back-text: #45381c; }
+:root[data-card-color="lavender"] { --card-front: #f3f0f8; --card-back: #ddd5ec; --card-back-text: #322a48; }
+:root[data-card-color="gray"] { --card-front: #f2f2f0; --card-back: #dededa; --card-back-text: #2b2b29; }
+
+@media (prefers-color-scheme: dark) {
+    :root[data-card-color="green"] { --card-front: #1c271b; --card-back: #2a3b27; --card-back-text: #dcebd6; }
+    :root[data-card-color="blue"] { --card-front: #1a232b; --card-back: #273745; --card-back-text: #d5e4ef; }
+    :root[data-card-color="sand"] { --card-front: #29251c; --card-back: #3b3427; --card-back-text: #efe5cf; }
+    :root[data-card-color="lavender"] { --card-front: #231f2b; --card-back: #352e43; --card-back-text: #e2dcef; }
+    :root[data-card-color="gray"] { --card-front: #222224; --card-back: #333336; --card-back-text: #e6e6e6; }
+}
+
 * {
     box-sizing: border-box;
 }
@@ -291,6 +319,43 @@ input[type="search"] {
 
 .backup-card {
     margin-top: 22px;
+}
+
+.swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+.swatch {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: .75rem;
+    cursor: pointer;
+}
+
+.swatch-dot {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    transition: box-shadow .15s;
+}
+
+.swatch[aria-pressed="true"] {
+    color: var(--text);
+    font-weight: 700;
+}
+
+.swatch[aria-pressed="true"] .swatch-dot {
+    box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--orange);
 }
 
 .demo-item {
@@ -710,12 +775,12 @@ input[type="search"] {
 }
 
 .face.front {
-    background: var(--surface);
+    background: var(--card-front);
 }
 
 .face.back {
-    background: var(--grad);
-    color: #fff;
+    background: var(--card-back);
+    color: var(--card-back-text);
     transform: rotateY(180deg);
     padding-bottom: 76px;
 }
@@ -727,7 +792,7 @@ input[type="search"] {
     max-width: 100%;
     margin-top: 18px;
     padding-top: 14px;
-    border-top: 1px solid rgba(255, 255, 255, .35);
+    border-top: 1px solid var(--card-back-line);
     line-height: 1.35;
     overflow-wrap: anywhere;
 }
@@ -744,7 +809,7 @@ input[type="search"] {
 }
 
 .face.back .face-label {
-    color: rgba(255, 255, 255, .8);
+    color: var(--card-back-muted);
 }
 
 /* Cartoon picture on the back of the card, on a white "sticker" so it stands out */
@@ -855,6 +920,10 @@ input[type="search"] {
     border-radius: 20px;
     background: var(--surface-2);
     text-align: center;
+}
+
+:root[data-card-color] .prompt-box {
+    background: var(--card-front);
 }
 
 .prompt-box .face-label {

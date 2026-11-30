@@ -422,7 +422,44 @@ async function renderLists(view) {
 async function renderSettings(view) {
     view.append(el('h2', { class: 'section-title', text: 'Add words' }));
     await renderUpload(view);
-    view.append(el('h2', { class: 'section-title', text: 'Preferences & data' }), voiceCard(), backupCard());
+    view.append(el('h2', { class: 'section-title', text: 'Preferences & data' }), cardColorCard(), voiceCard(), backupCard());
+}
+
+/* ---------- Card color ---------- */
+
+// [front, back] colors only for the swatch previews; the real palettes live in styles.css.
+const CARD_COLORS = [
+    { id: '', name: 'Orange', preview: ['#ffffff', '#ff6b00'] },
+    { id: 'green', name: 'Green', preview: ['#eef6ea', '#d3e8ca'] },
+    { id: 'blue', name: 'Blue', preview: ['#ecf3f8', '#cfe2ef'] },
+    { id: 'sand', name: 'Sand', preview: ['#faf5e9', '#eee2c6'] },
+    { id: 'lavender', name: 'Lavender', preview: ['#f3f0f8', '#ddd5ec'] },
+    { id: 'gray', name: 'Gray', preview: ['#f2f2f0', '#dededa'] },
+];
+
+function applyCardColor(id) {
+    if (id) document.documentElement.dataset.cardColor = id;
+    else delete document.documentElement.dataset.cardColor;
+}
+applyCardColor(localStorage.getItem('cardColor') || '');
+
+function cardColorCard() {
+    const current = () => localStorage.getItem('cardColor') || '';
+    const buttons = CARD_COLORS.map((c) => el('button', {
+        class: 'swatch', type: 'button', 'aria-pressed': String(c.id === current()),
+        onclick: () => {
+            if (c.id) localStorage.setItem('cardColor', c.id); else localStorage.removeItem('cardColor');
+            applyCardColor(c.id);
+            buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(CARD_COLORS[i].id === c.id)));
+        },
+    },
+    el('span', { class: 'swatch-dot', style: `background:linear-gradient(135deg, ${c.preview[0]} 50%, ${c.preview[1]} 50%)` }),
+    c.name));
+
+    return el('section', { class: 'card backup-card' },
+        el('h2', { text: 'Card color' }),
+        el('p', { class: 'muted small-print', text: 'Color of the flashcards and quiz questions. Soft colors are easier on the eyes.' }),
+        el('div', { class: 'swatches' }, buttons));
 }
 
 /* ---------- Voice ---------- */
