@@ -128,7 +128,7 @@ let activeSpeakBtn = null;
 const cleanSpeech = (text) => text.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
 
 // Prefer high-quality Dutch voices (iOS Enhanced/Premium/Siri, Edge "Natural", Google),
-// unless a voice was chosen on the Lists screen.
+// unless a voice was chosen on the Settings screen.
 const dutchVoices = () => (canSynth ? speechSynthesis.getVoices().filter((v) => /^nl/i.test(v.lang)) : []);
 let onVoicesChanged = null;
 
@@ -352,7 +352,7 @@ function emptyState(message) {
     return el('div', { class: 'card empty' },
         el('div', { class: 'empty-icon', text: '📚' }),
         el('p', { text: message }),
-        el('a', { class: 'btn primary', href: '#upload' }, 'Add words'));
+        el('a', { class: 'btn primary', href: '#settings' }, 'Add words'));
 }
 
 // A word counts as learned once it has been answered right clearly more often than wrong.
@@ -366,7 +366,7 @@ const progressBar = (fraction, extraClass = '') => el('div', { class: `progress 
 async function renderLists(view) {
     await loadLists();
     if (!state.lists.length) {
-        view.append(...[emptyState('No vocabulary yet. Upload a PDF word list, or restore a backup below.'), demoCard(), voiceCard(), backupCard()].filter(Boolean));
+        view.append(...[emptyState('No vocabulary yet. Add words or restore a backup in Settings, or try a ready-made list below.'), demoCard()].filter(Boolean));
         return;
     }
     const words = store.words();
@@ -416,7 +416,13 @@ async function renderLists(view) {
                 el('button', { class: 'btn small', type: 'button', onclick: () => browse(list.id) }, 'Words'),
                 el('button', { class: 'btn small primary', type: 'button', onclick: () => study(list.id) }, 'Study'))));
     }
-    view.append(...[demoCard(), voiceCard(), backupCard()].filter(Boolean));
+    view.append(...[demoCard()].filter(Boolean));
+}
+
+async function renderSettings(view) {
+    view.append(el('h2', { class: 'section-title', text: 'Add words' }));
+    await renderUpload(view);
+    view.append(el('h2', { class: 'section-title', text: 'Preferences & data' }), voiceCard(), backupCard());
 }
 
 /* ---------- Voice ---------- */
@@ -1191,7 +1197,7 @@ async function renderMC(view) {
 
 const routes = {
     lists: { title: 'Woordjes', render: renderLists },
-    upload: { title: 'Add words', render: renderUpload },
+    settings: { title: 'Settings', render: renderSettings },
     words: { title: 'Words', render: renderWords, study: true },
     cards: { title: 'Flashcards', render: renderCards, study: true },
     mc: { title: 'Multiple choice', render: renderMC, study: true },
