@@ -325,7 +325,24 @@ async function loadExample(word) {
     const zh = i18n.lang === 'zh';
     if (zh && word.zh_example == null) await lookupExample(word, 'cmn');
     if (word.example_nl == null && !(zh && word.zh_example)) await lookupExample(word, 'eng');
+    if (zh && !word.zh_example && word.example_nl) await translateExample(word);
     return word;
+}
+
+// No Chinese translation on Tatoeba: translate the Dutch example sentence with Google Translate.
+function translateExample(word) {
+    const key = `${word.id}|mt`;
+    if (!exampleRequests.has(key)) {
+        exampleRequests.set(key, machineTranslate([word.example_nl], 'nl')
+            .then(([zh]) => {
+                if (!zh) return;
+                Object.assign(word, { zh_example_nl: word.example_nl, zh_example: zh });
+                store.setChineseExample(word.id, word.example_nl, zh);
+            })
+            .catch(() => { /* offline or service down: try again next time */ })
+            .finally(() => exampleRequests.delete(key)));
+    }
+    return exampleRequests.get(key);
 }
 
 // [Dutch sentence, translation] to show on the card.
@@ -499,10 +516,44 @@ function languageCard() {
             router();
         },
     }, label);
+
+    // Chinese mode: words without a Chinese meaning can be translated in one go (Google Translate).
+    const missing = i18n.lang === 'zh' ? store.glossesWithoutChinese().length : 0;
+    const translateBtn = el('button', { class: 'btn small primary', type: 'button', hidden: !missing }, tr('Translate the words without a Chinese meaning ({n})', { n: missing }));
+    translateBtn.addEventListener('click', async () => {
+        translateBtn.disabled = true;
+        try {
+            const n = await translateMissingWords((done, total) => {
+                translateBtn.textContent = tr('Translating… {done} / {total}', { done, total });
+            });
+            toast(tr('Translated {n} words', { n }));
+            router();
+        } catch {
+            toast(tr('Translation service not available. Try again later.'));
+            translateBtn.disabled = false;
+            translateBtn.textContent = tr('Translate the words without a Chinese meaning ({n})', { n: store.glossesWithoutChinese().length });
+        }
+    });
     return el('section', { class: 'card backup-card' },
         el('h2', { text: 'Language · 语言' }),
         el('p', { class: 'muted small-print', text: tr('Show the app and the word meanings in this language. Words without a Chinese meaning keep the English one.') }),
-        el('div', { class: 'swatches' }, option('en', 'English'), option('zh', '中文')));
+        el('div', { class: 'swatches' }, option('en', 'English'), option('zh', '中文')),
+        missing ? el('p', { class: 'muted small-print', style: 'margin-top:14px', text: tr('Missing meanings and example translations can come from Google Translate (the words are sent to Google). They are machine translations and can be wrong.') }) : null,
+        el('div', { class: 'row' }, translateBtn));
+}
+
+// Translates the English glosses of words without a Chinese meaning, in batches, and saves each batch.
+async function translateMissingWords(onProgress) {
+    const glosses = store.glossesWithoutChinese();
+    const BATCH = 40;
+    let translated = 0;
+    for (let i = 0; i < glosses.length; i += BATCH) {
+        const chunk = glosses.slice(i, i + BATCH);
+        const out = await machineTranslate(chunk, 'en');
+        translated += store.setChineseByGloss(Object.fromEntries(chunk.map((g, k) => [g, out[k]])));
+        onProgress?.(Math.min(i + BATCH, glosses.length), glosses.length);
+    }
+    return translated;
 }
 
 // Static texts in index.html carry a data-i18n key; everything else is rebuilt by the router.

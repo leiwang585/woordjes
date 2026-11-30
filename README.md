@@ -123,9 +123,13 @@ Chinese, the screens, buttons and word meanings are shown in Chinese and the dir
 *NL → 中*. The three built-in lists have Chinese meanings ([frontend/demo/zh.json](frontend/demo/zh.json),
 filled in on the device the first time you choose Chinese, so progress is kept). Words you add
 yourself can get a Chinese meaning in the *Add a word manually* form (shown in Chinese mode); words
-without one keep their English meaning. Example sentences show a Chinese translation when
-[Tatoeba](https://tatoeba.org) has one (its Traditional characters are converted to Simplified with
-[frontend/t2s.js](frontend/t2s.js)), otherwise the English translation. Backups
+without one keep their English meaning, until you tap **Translate the words without a Chinese
+meaning** in the Language card (Chinese mode): the app then translates their English glosses with
+Google Translate's web endpoint (no key, called straight from the device; the words are sent to
+Google, and the results are machine translations that can be wrong). Example sentences show a
+Chinese translation when [Tatoeba](https://tatoeba.org) has one (its Traditional characters are
+converted to Simplified with [frontend/t2s.js](frontend/t2s.js)); otherwise the Dutch sentence is
+translated with Google Translate, and if that fails the English translation is shown. Backups
 include the Chinese meanings.
 
 ## Example sentences

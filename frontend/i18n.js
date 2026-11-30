@@ -42,6 +42,11 @@ const i18n = (() => {
         'Ch.': '章',
 
         // Settings
+        'Translate the words without a Chinese meaning ({n})': '翻译没有中文释义的单词（{n}）',
+        'Translating… {done} / {total}': '正在翻译… {done} / {total}',
+        'Translated {n} words': '已翻译 {n} 个单词',
+        'Translation service not available. Try again later.': '翻译服务暂时不可用，请稍后再试。',
+        'Missing meanings and example translations can come from Google Translate (the words are sent to Google). They are machine translations and can be wrong.': '缺少的释义和例句翻译可能来自谷歌翻译（单词会发送给谷歌）。这是机器翻译，可能有误。',
         'Show the app and the word meanings in this language. Words without a Chinese meaning keep the English one.': '用此语言显示界面和单词释义。没有中文释义的单词仍显示英文。',
         'How to study': '学习方法',
         'Tip': '提示',

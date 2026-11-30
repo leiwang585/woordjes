@@ -53,6 +53,10 @@ const srs = (() => {
 
 /* All data lives on this device, in localStorage. No server is involved. */
 
+// The English gloss to translate. A trailing article moves to the front ("soap, the" -> "the soap"),
+// which tells the translator it is a noun.
+const glossOf = (english) => english.trim().replace(/^(.+?),\s*(the|a|an)$/i, '$2 $1');
+
 const store = (() => {
     const KEY = 'woordjes-data';
     const MAX_TEXT = 200;
@@ -196,6 +200,22 @@ const store = (() => {
                 if (zh) { w.chinese = zh; changed = true; }
             }
             if (changed) save();
+        },
+
+        // Words without a Chinese meaning, as English glosses to translate ("the dog" -> "dog").
+        glossesWithoutChinese() {
+            return [...new Set(data.words.filter((w) => !w.chinese).map((w) => glossOf(w.english)))];
+        },
+
+        // `map` is { gloss: chinese } as returned by machineTranslate; returns how many words got a meaning.
+        setChineseByGloss(map) {
+            let n = 0;
+            for (const w of data.words) {
+                const zh = !w.chinese && (map[glossOf(w.english)] || '').replace(/^[\s/，、,;；]+|[\s，、,;；]+$/g, '');
+                if (zh) { w.chinese = zh; n++; }
+            }
+            if (n) save();
+            return n;
         },
 
         // example_nl: null = not looked up yet, '' = no example found.
@@ -363,4 +383,24 @@ async function findExample(dutch, lang = 'eng') {
         if (found) return lang === 'cmn' ? [found[0], i18n.simplify(found[1])] : found;
     }
     return null;
+}
+
+/* ---------- Machine translation (Google Translate's web endpoint, no key needed) ---------- */
+
+const TRANSLATE_URL = 'https://translate.googleapis.com/translate_a/single?client=gtx&dt=t';
+
+// Translates the texts (one request, one line each) and returns the translations in the same order.
+async function machineTranslate(texts, from, to = 'zh-CN') {
+    const res = await fetch(`${TRANSLATE_URL}&sl=${from}&tl=${to}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ q: texts.join('\n') }),
+    });
+    if (!res.ok) throw new Error(`Translation error ${res.status}`);
+    const lines = (await res.json())[0].map((s) => s[0]).join('').split('\n');
+    if (lines.length === texts.length) return lines.map((s) => s.trim());
+    if (texts.length === 1) return [lines.join(' ').trim()];
+    const out = []; // the lines got merged or split: translate one by one
+    for (const text of texts) out.push((await machineTranslate([text], from, to))[0]);
+    return out;
 }
